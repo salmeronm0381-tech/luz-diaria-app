@@ -72,7 +72,7 @@ def generar_mensaje():
         """
 
         response = client.models.generate_content(
-            model="gemini-2.5-flash",
+            model="gemini-3.5-flash-lite",
             contents=prompt,
         )
         limpio = response.text.strip().replace("```json", "").replace("```", "").strip()
