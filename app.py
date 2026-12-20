@@ -21,19 +21,21 @@ os.makedirs("static/portadas", exist_ok=True)
 
 SITUACIONES_CRISTIANAS = {
     "ansiedad": "Qué hacer cuando sientes ansiedad, sobrepensamiento o miedo por el futuro",
-    "finanzas": "Cómo mantener la calma mental y actuar con sabiduría bíblica en medio de crisis económica o deudas",
-    "familia": "Cómo sanar la comunicación, manejar el enojo y traer paz al matrimonio y la familia",
-    "perdon": "Cómo soltar el rencor, sanar heridas emocionales y perdonar de corazón",
-    "fe": "Qué hacer emocional y espiritualmente cuando sientes agotamiento y parece que Dios guarda silencio",
-    "decisiones": "Cómo vencer la parálisis por análisis y tomar decisiones sabias bajo la guía de Dios"
+    "finanzas": "Cómo mantener la calma y actuar con sabiduría bíblica en medio de deudas o falta de dinero",
+    "familia": "Cómo mejorar la comunicación, calmar el enojo y traer paz al matrimonio y la familia",
+    "perdon": "Cómo soltar el rencor, sanar el corazón y perdonar cuando duele",
+    "fe": "Qué hacer cuando te sientes cansado por dentro y parece que Dios está en silencio",
+    "decisiones": "Cómo tomar decisiones difíciles sin miedo buscando la guía de Dios"
 }
 
-async def generar_voz_profesional(texto, ruta, idioma="es", genero="hombre"):
+async def generar_voz_humana(texto, ruta, idioma="es", genero="hombre"):
+    # Voces más naturales, suaves y conversacionales (sin alterar el pitch para evitar sonido robótico)
     if idioma == "es":
-        voz = "es-ES-AlvaroNeural" if genero == "hombre" else "es-MX-DaliaNeural"
+        voz = "es-US-AlonsoNeural" if genero == "hombre" else "es-US-PalomaNeural"
     else:
-        voz = "en-US-ChristopherNeural" if genero == "hombre" else "en-US-JennyNeural"
-    communicate = edge_tts.Communicate(texto, voz, rate="-6%", pitch="-2Hz")
+        voz = "en-US-AndrewNeural" if genero == "hombre" else "en-US-AvaNeural"
+
+    communicate = edge_tts.Communicate(texto, voz, rate="-2%")
     await communicate.save(ruta)
 
 def buscar_clips_pexels(query="sunrise nature peaceful", cantidad=4):
@@ -58,7 +60,6 @@ def crear_portada_imagen(texto_portada, ruta_salida):
     img = Image.new("RGB", (ancho, alto), (15, 23, 42))
     draw = ImageDraw.Draw(img)
 
-    # Marco dorado elegante
     draw.rectangle([(45, 45), (ancho - 45, alto - 45)], outline=(245, 158, 11), width=8)
     draw.rectangle([(70, 70), (ancho - 70, alto - 70)], outline=(51, 65, 85), width=2)
 
@@ -95,34 +96,36 @@ def generar_mensaje():
         situacion = tema_libre if tema_libre else SITUACIONES_CRISTIANAS.get(categoria, SITUACIONES_CRISTIANAS["ansiedad"])
 
         ext = (
-            "ESTRICTO: Entre 195 y 215 palabras exactas (ni menos de 190 palabras), para garantizar que al narrarse dure entre 68 y 80 segundos (más de 1 minuto)."
+            "ESTRICTO: Entre 195 y 215 palabras exactas, para que dure entre 65 y 78 segundos (más de 1 minuto)."
             if duracion == "short"
-            else "1,250 a 1,450 palabras dividido en análisis psicológico, fundamento bíblico y plan práctico paso a paso (para video largo de 8 a 10 minutos)."
+            else "1,250 a 1,450 palabras dividido en charla cercana, fundamento bíblico y pasos sencillos (para video largo de 8 a 10 minutos)."
         )
 
         client = genai.Client(api_key=GEMINI_API_KEY)
         prompt = f"""
-        Actúa como un psicólogo clínico cristiano con amplia experiencia, tono sereno, empático, profesional y cercano. Tu especialidad es unir herramientas reales de salud emocional y psicología práctica con principios bíblicos sólidos para ayudar a las personas en situaciones difíciles.
+        Actúa como un amigo sabio, psicólogo cristiano y consejero cercano que habla con mucha calma, sencillez y cariño.
+        Situación de hoy: {situacion}.
+        Idioma: {'Español natural y cotidiano' if idioma == 'es' else 'Inglés (USA) natural, cálido y cotidiano'}.
+        Extensión del guion: {ext}
 
-        Situación a tratar hoy: {situacion}.
-        Idioma de salida: {'Español neutro y elegante' if idioma == 'es' else 'Inglés (USA) profesional y cálido'}.
-        Extensión obligatoria del guion: {ext}
-
-        Estructura obligatoria del guion:
-        1. Gancho psicológico inmediato (primeros 4 segundos): Describe lo que ocurre en la mente o emociones cuando se vive esa situación.
-        2. Explicación emocional + Verdad Bíblica: Conecta la reacción mental con 1 o 2 versículos bíblicos (Reina-Valera 1960 en español / ESV en inglés) explicados con claridad.
-        3. Tres herramientas prácticas accionables: 3 pasos concretos (hábitos mentales sanos + fe) aplicables hoy mismo.
-        4. Cierre reflexivo y oración breve: Termina con una oración corta de paz mental y fortaleza, invitando a guardar el video y compartirlo.
-
-        REGLA DEL GUION: Escribe ÚNICAMENTE el texto que se leerá en voz alta. Sin emojis ni acotaciones entre corchetes.
+        REGLAS DE ESTILO PARA QUE SUENE 100% HUMANO Y SUAVE AL ESCUCHAR:
+        - Usa palabras sencillas y cotidianas, como si estuvieras platicando tomando un café con alguien que necesita ánimo.
+        - Evita palabras rebuscadas, técnicas o sermones regañones. Habla con empatía y paz.
+        - Usa frases cortas con comas y puntos naturales para que la lectura respire suavemente.
+        - Estructura:
+          1. Empieza validando lo que siente la persona hoy (primeros 4 segundos).
+          2. Comparte 1 o 2 versículos bíblicos (Reina-Valera 1960 en español / ESV en inglés) explicados en palabras súper simples.
+          3. Da 3 consejos prácticos y fáciles de hacer hoy mismo para calmar la mente y confiar en Dios.
+          4. Cierra con una oración corta y suave, invitando a guardar el video o enviárselo a alguien que lo necesite.
+        - Escribe ÚNICAMENTE el texto que se leerá en voz alta (sin emojis, sin títulos ni corchetes).
 
         Devuelve un JSON estricto con estas 6 claves:
-        1. "titulo": Título profesional y edificante para YouTube (máximo 60 caracteres).
+        1. "titulo": Título sencillo, cálido y llamativo para YouTube (máximo 60 caracteres).
         2. "guion": El texto completo listo para narrar.
-        3. "busqueda_pexels": 2 palabras en inglés para buscar videos serenos (ej: "sunrise mountains", "calm ocean", "reading bible", "peaceful forest").
-        4. "escenas_capcut": Lista numerada de 7 escenas cinematográficas sugeridas para CapCut.
-        5. "descripcion": Descripción profesional con versículo clave, resumen, este enlace: {ENLACE_MONETIZACION} y 6 hashtags (#PsicologiaCristiana #SaludEmocional #Fe #ConsejosBiblicos #PazMental #Shorts).
-        6. "texto_portada": Frase corta de máximo 4 palabras de alto impacto para la imagen de portada.
+        3. "busqueda_pexels": 2 palabras en inglés para buscar videos tranquilos (ej: "sunrise mountains", "calm ocean", "reading bible", "peaceful forest").
+        4. "escenas_capcut": Lista numerada de 7 escenas tranquilas sugeridas para CapCut.
+        5. "descripcion": Descripción cálida con el versículo clave, resumen, este enlace: {ENLACE_MONETIZACION} y 6 hashtags (#PazMental #Fe #ConsejosBiblicos #SaludEmocional #Dios #Shorts).
+        6. "texto_portada": Frase corta de máximo 4 palabras para la portada.
         Responde SOLO con el JSON válido.
         """
 
@@ -135,20 +138,17 @@ def generar_mensaje():
 
         uid = random.randint(1000, 9999)
         ruta_audio = f"static/audios/mensaje_{uid}.mp3"
-        asyncio.run(generar_voz_profesional(resultado["guion"], ruta_audio, idioma, genero))
+        asyncio.run(generar_voz_humana(resultado["guion"], ruta_audio, idioma, genero))
 
-        # Calcular duración exacta del MP3
         audio_info = MP3(ruta_audio)
         segundos_totales = int(audio_info.info.length)
         mins = segundos_totales // 60
         segs = segundos_totales % 60
         duracion_texto = f"{mins} min {segs:02d} seg"
 
-        # Generar portada descargable
         ruta_portada = f"static/portadas/portada_{uid}.jpg"
         crear_portada_imagen(resultado.get("texto_portada", "PAZ EN LA TORMENTA"), ruta_portada)
 
-        # Buscar clips en Pexels si hay API Key
         clips = buscar_clips_pexels(resultado.get("busqueda_pexels", "peaceful nature"), 4)
 
         resultado["audio_url"] = f"/{ruta_audio}"
