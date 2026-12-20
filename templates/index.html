@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Estudio Pro - Fábrica de Videos Cristianos</title>
+  <title>Estudio Pro - Fábrica de Videos Animados</title>
   <style>
     body { font-family: system-ui, sans-serif; background: #0b1120; color: #f8fafc; margin: 0; padding: 16px; display: flex; justify-content: center; }
     .container { max-width: 620px; width: 100%; background: #1e293b; padding: 22px; border-radius: 16px; border: 1px solid #334155; }
@@ -28,8 +28,8 @@
 </head>
 <body>
   <div class="container">
-    <h1>🕊️ Fábrica Automática de Videos</h1>
-    <p style="font-size:0.9rem; color:#94a3b8;">Te entrega el video .MP4 ya terminado con voz suave, subtítulos, portada y descripción.</p>
+    <h1>🕊️ Fábrica de Videos Animados 2D</h1>
+    <p style="font-size:0.9rem; color:#94a3b8;">Dibuja tu animación con personaje expresivo, voz humana suave, subtítulos y portada en 1 clic.</p>
 
     <label>Elige una situación de la vida:</label>
     <select id="categoria">
@@ -69,16 +69,16 @@
       <option value="en">🇺🇸 Inglés (USA)</option>
     </select>
 
-    <button id="btnCrear" class="btn-main" onclick="generarMensaje()">🎬 Fabricar Video Completo Ahora</button>
+    <button id="btnCrear" class="btn-main" onclick="generarMensaje()">🎬 Fabricar Video Animado Ahora</button>
     <p id="status" style="text-align:center; color:#fbbf24; margin-top:12px;"></p>
 
     <div id="resultados" style="display:none;">
       <div id="badgeDuracion" class="badge-ok"></div>
 
       <div class="bloque" id="bloqueVideo">
-        <div class="bloque-header"><strong>🎬 Tu Video .MP4 Listo para Publicar</strong></div>
+        <div class="bloque-header"><strong>🎬 Tu Video Animado .MP4 Listo</strong></div>
         <video id="videoPlayer" controls></video>
-        <a id="btnVideo" class="btn-dl" style="background:#ef4444; font-size:1.05rem;" download="video_listo_publicar.mp4">⬇️ DESCARGAR VIDEO .MP4 TERMINADO</a>
+        <a id="btnVideo" class="btn-dl" style="background:#ef4444; font-size:1.05rem;" download="animacion_lista.mp4">⬇️ DESCARGAR VIDEO .MP4 TERMINADO</a>
       </div>
 
       <div class="bloque">
@@ -116,7 +116,7 @@
 
       btn.disabled = true;
       resDiv.style.display = "none";
-      status.innerText = "⏳ Grabando voz, descargando clips y armando tu video .MP4... (tarda ~25 seg)";
+      status.innerText = "⏳ Dibujando animación 2D, grabando voz suave y poniendo subtítulos... (tarda ~25 seg)";
 
       try {
         const resp = await fetch("/api/generar-mensaje", {
@@ -133,7 +133,7 @@
         const data = await resp.json();
 
         if (data.ok) {
-          status.innerText = "✅ ¡Video fabricado! Descárgalo y súbelo directo a YouTube y TikTok.";
+          status.innerText = "✅ ¡Animación terminada! Descárgala y súbela directo a YouTube y TikTok.";
           document.getElementById("badgeDuracion").innerText =
             `⏱️ Duración: ${data.duracion_real} ${data.apto_monetizar ? '• ✅ Apto para monetizar (+1 min)' : ''}`;
 
@@ -157,7 +157,8 @@
           document.getElementById("descripcion").innerText = data.descripcion;
 
           const textoWa = encodeURIComponent(`*${data.titulo}*\n\n${data.descripcion}`);
-          document.getElementById("btnWhatsapp").href = `https://wa.me{textoWa}`;
+          const waBase = "https://" + "whatsapp.com";
+          document.getElementById("btnWhatsapp").href = waBase + textoWa;
 
           resDiv.style.display = "block";
         } else {
