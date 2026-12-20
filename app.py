@@ -1,10 +1,11 @@
 import os
 import json
-import math
 import asyncio
 import random
 import textwrap
 import subprocess
+import urllib.parse
+import requests
 import edge_tts
 import imageio_ffmpeg
 from mutagen.mp3 import MP3
@@ -34,6 +35,13 @@ SITUACIONES_CRISTIANAS = {
     "duelo": "Cómo encontrar consuelo y esperanza en Dios tras una pérdida o tristeza profunda"
 }
 
+ESTILOS_VISUALES = {
+    "editorial": "modern minimalist editorial illustration, warm golden hour lighting, serene atmosphere, clean vector art style, high aesthetic, no text",
+    "acuarela": "soft warm watercolor painting illustration, peaceful sunlight, gentle brushstrokes, inspiring spiritual art, no text",
+    "cinematico": "cinematic photography, golden sunrise light rays, peaceful nature landscape, 8k resolution, calm mood, no text",
+    "nocturno": "deep midnight blue and warm gold lighting, starry peaceful sky, serene minimalist digital art, no text"
+}
+
 async def generar_voz_y_srt(texto, ruta_mp3, ruta_srt, idioma="es", genero="hombre"):
     if idioma == "es":
         voz = "es-US-AlonsoNeural" if genero == "hombre" else "es-US-PalomaNeural"
@@ -53,131 +61,100 @@ async def generar_voz_y_srt(texto, ruta_mp3, ruta_srt, idioma="es", genero="homb
     with open(ruta_srt, "w", encoding="utf-8") as srt_file:
         srt_file.write(submaker.get_srt())
 
-def dibujar_escena_turbo(frame_idx, fps, duracion_total, texto_actual, w, h, font_sub):
-    """Dibuja animación 2D directa y ultra rápida."""
-    t = frame_idx / fps
-    progreso = min(t / max(duracion_total, 1), 1.0)
-
-    r_bg = int(14 + 28 * progreso)
-    g_bg = int(22 + 24 * progreso)
-    b_bg = int(42 + 12 * progreso)
-    img = Image.new("RGB", (w, h), (r_bg, g_bg, b_bg))
-    draw = ImageDraw.Draw(img)
-
-    cx, cy = w // 2, int(h * 0.42)
-    radio_aura = int(130 + 90 * progreso + 10 * math.sin(t * 2.2))
-    color_aura = (36, 52, 84) if progreso < 0.4 else ((60, 68, 95) if progreso < 0.75 else (110, 82, 34))
-    draw.ellipse([cx - radio_aura, cy - radio_aura, cx + radio_aura, cy + radio_aura], fill=color_aura)
-
-    if progreso < 0.35:
-        for idx_n, offset_n in enumerate([-130, 120]):
-            nx = int(cx + offset_n + math.sin(t + idx_n) * 15)
-            ny = int(h * 0.22 + idx_n * 20)
-            draw.ellipse([nx - 45, ny - 22, nx + 45, ny + 22], fill=(51, 65, 85))
-    elif progreso < 0.72:
-        for i in range(8):
-            ang = (i * 45 + t * 18) * math.pi / 180
-            rx = int(cx + math.cos(ang) * 125)
-            ry = int(cy + math.sin(ang) * 125)
-            draw.ellipse([rx - 5, ry - 5, rx + 5, ry + 5], fill=(251, 191, 36))
-    else:
-        horizonte = int(h * 0.56)
-        draw.polygon([(0, horizonte + 90), (int(w * 0.28), horizonte - 20), (int(w * 0.58), horizonte + 90)], fill=(30, 41, 59))
-        draw.polygon([(int(w * 0.42), horizonte + 90), (int(w * 0.75), horizonte - 30), (w, horizonte + 90)], fill=(24, 34, 52))
-
-    resp_y = int(math.sin(t * 2.8) * 5)
-    hx, hy = cx, cy + resp_y
-
-    # Torso y cabeza
-    draw.pieslice([cx - 105, cy + 75 + resp_y, cx + 105, cy + 240 + resp_y], 180, 360, fill=(248, 250, 252), outline=(30, 41, 59), width=4)
-    draw.ellipse([hx - 66, hy - 66, hx + 66, hy + 66], fill=(255, 255, 255), outline=(30, 41, 59), width=5)
-
-    # Ojos con parpadeo
-    parpadeo = (frame_idx % int(fps * 3.5)) < 2
-    ojo_y = hy - 11
-    if parpadeo:
-        draw.line([hx - 31, ojo_y, hx - 12, ojo_y], fill=(15, 23, 42), width=4)
-        draw.line([hx + 12, ojo_y, hx + 31, ojo_y], fill=(15, 23, 42), width=4)
-    else:
-        draw.ellipse([hx - 28, ojo_y - 7, hx - 14, ojo_y + 7], fill=(15, 23, 42))
-        draw.ellipse([hx + 14, ojo_y - 7, hx + 28, ojo_y + 7], fill=(15, 23, 42))
-
-    # Cejas
-    if progreso < 0.35:
-        draw.line([hx - 33, ojo_y - 15, hx - 12, ojo_y - 21], fill=(15, 23, 42), width=4)
-        draw.line([hx + 12, ojo_y - 21, hx + 33, ojo_y - 15], fill=(15, 23, 42), width=4)
-    else:
-        draw.arc([hx - 33, ojo_y - 24, hx - 10, ojo_y - 9], 180, 360, fill=(15, 23, 42), width=4)
-        draw.arc([hx + 10, ojo_y - 24, hx + 33, ojo_y - 9], 180, 360, fill=(15, 23, 42), width=4)
-
-    # Boca hablando
-    boca_y = hy + 23
-    apertura = abs(math.sin(t * 13.5)) * 12
-    if apertura > 3:
-        draw.ellipse([hx - 13, boca_y - apertura / 2, hx + 13, boca_y + apertura / 2], fill=(15, 23, 42))
-    else:
-        draw.arc([hx - 17, boca_y - 5, hx + 17, boca_y + 8], 10, 170, fill=(15, 23, 42), width=4)
-
-    # Barra progreso
-    draw.rectangle([0, 0, int(w * progreso), 10], fill=(245, 158, 11))
-
-    # Subtítulo
-    if texto_actual:
-        lineas = textwrap.wrap(texto_actual.upper(), width=19 if w < h else 34)
-        bloque = "\n".join(lineas[:3])
-        sub_y = int(h * 0.77)
-
-        bbox = draw.multiline_textbbox((w // 2, sub_y), bloque, font=font_sub, align="center", anchor="mm")
-        pad = 16
-        draw.rounded_rectangle(
-            [bbox[0] - pad, bbox[1] - pad, bbox[2] + pad, bbox[3] + pad],
-            radius=14, fill=(11, 17, 32), outline=(245, 158, 11), width=3
-        )
-        draw.multiline_text((w // 2, sub_y), bloque, font=font_sub, fill=(255, 255, 255), align="center", anchor="mm")
-
-    return img
-
-def generar_video_animado_mp4(guion, ruta_audio, ruta_salida, duracion_seg, horizontal=False):
-    w, h = (960, 540) if horizontal else (540, 960)
-    fps = 8
-    total_frames = int((duracion_seg + 0.5) * fps)
+def generar_4_ilustraciones_ia(prompts_escenas, estilo_key, marca_canal, horizontal=False):
+    """Genera 4 ilustraciones únicas de alta calidad con IA y estampa la marca del canal."""
+    w, h = (1280, 720) if horizontal else (720, 1280)
+    estilo_desc = ESTILOS_VISUALES.get(estilo_key, ESTILOS_VISUALES["editorial"])
+    rutas = []
 
     try:
-        font_sub = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 34 if w < h else 32)
+        font_marca = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 24)
     except Exception:
-        font_sub = ImageFont.load_default()
+        font_marca = ImageFont.load_default()
 
-    palabras = guion.split()
-    bloques = [" ".join(palabras[i:i + 4]) for i in range(0, len(palabras), 4)]
-    frames_por_bloque = max(total_frames // max(len(bloques), 1), 1)
+    for idx, escena in enumerate(prompts_escenas[:4]):
+        prompt_completo = f"{escena}, {estilo_desc}"
+        encoded = urllib.parse.quote(prompt_completo)
+        seed = random.randint(1, 99999)
+        base_img = "https://pollinations.ai" + f"/prompt/{encoded}?width={w}&height={h}&seed={seed}&nologo=true"
 
-    # Incluye música ambiental suave generada directo por FFmpeg en 0.1 seg (cero copyright)
+        ruta_img = f"static/videos/escena_{idx}_{seed}.jpg"
+        try:
+            resp = requests.get(base_img, timeout=20)
+            if resp.status_code == 200 and len(resp.content) > 5000:
+                with open(ruta_img, "wb") as f:
+                    f.write(resp.content)
+            else:
+                raise Exception("Fallback")
+        except Exception:
+            # Respaldo elegante degradado si tarda la red
+            img_fb = Image.new("RGB", (w, h), (18 + idx * 10, 28 + idx * 8, 52))
+            img_fb.save(ruta_img, "JPEG")
+
+        # Oscurecer ligeramente para que los subtítulos resalten y poner marca de agua limpia
+        img = Image.open(ruta_img).convert("RGB")
+        img = img.point(lambda p: int(p * 0.82))
+        if marca_canal:
+            draw = ImageDraw.Draw(img)
+            draw.text((w // 2, 55), marca_canal, font=font_marca, fill=(255, 255, 255), anchor="mm")
+        img.save(ruta_img, "JPEG", quality=90)
+        rutas.append(ruta_img)
+
+    return rutas
+
+def ensamblar_video_estudio_pro(rutas_imgs, ruta_audio, ruta_srt, ruta_salida, duracion_seg, horizontal=False):
+    """Une las 4 ilustraciones con movimiento lento de cámara (zoompan), música armónica y subtítulos."""
+    w, h = (1280, 720) if horizontal else (720, 1280)
+    fps = 24
+    dur_por_escena = (duracion_seg + 0.6) / max(len(rutas_imgs), 1)
+    frames_por_escena = int(dur_por_escena * fps)
+
+    inputs = []
+    filtros_escenas = []
+    for i, ruta in enumerate(rutas_imgs):
+        inputs.extend(["-loop", "1", "-t", f"{dur_por_escena:.2f}", "-i", ruta])
+        # Movimiento suave de cámara hacia adelante (Ken Burns) ultra ligero
+        filtros_escenas.append(
+            f"[{i}:v]scale={int(w*1.12)}:{int(h*1.12)},"
+            f"zoompan=z='min(zoom+0.0006,1.12)':d={frames_por_escena}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s={w}x{h}:fps={fps}[v{i}]"
+        )
+
+    concat_v = "".join(f"[v{i}]" for i in range(len(rutas_imgs))) + f"concat=n={len(rutas_imgs)}:v=1:a=0[vbase]"
+
+    srt_escapado = os.path.abspath(ruta_srt).replace("\\", "/").replace(":", "\\:")
+    filtro_sub = (
+        f"[vbase]subtitles='{srt_escapado}':force_style='"
+        f"FontName=DejaVu Sans,FontSize=19,Bold=1,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,"
+        f"BackColour=&H80000000,BorderStyle=3,Outline=2,Alignment=2,MarginV=85'[vout]"
+    )
+
+    idx_audio = len(rutas_imgs)
+    idx_musica = idx_audio + 1
+
+    # Melodía armónica ambiental suave generada al instante (Acordes Do-La-Fa-Sol, 100% libre de copyright)
+    expr_musica = "0.035*(sin(2*PI*261.63*t)+0.7*sin(2*PI*329.63*t)+0.6*sin(2*PI*392.00*t))*exp(-0.2*mod(t,4))"
+    filtro_audio = f"[{idx_audio}:a][{idx_musica}:a]amix=inputs=2:duration=first:dropout_transition=2[aout]"
+
+    filter_complex = ";".join(filtros_escenas + [concat_v, filtro_sub, filtro_audio])
+
     comando = [
         FFMPEG_EXE, "-y",
-        "-f", "rawvideo", "-vcodec", "rawvideo",
-        "-s", f"{w}x{h}", "-pix_fmt", "rgb24", "-r", str(fps),
-        "-i", "-",
+        *inputs,
         "-i", ruta_audio,
-        "-f", "lavfi", "-t", str(duracion_seg + 1),
-        "-i", "anoisesrc=color=pink:amplitude=0.012",
-        "-filter_complex", "[1:a][2:a]amix=inputs=2:duration=first[aout]",
-        "-map", "0:v", "-map", "[aout]",
-        "-c:v", "libx264", "-preset", "ultrafast", "-crf", "24", "-pix_fmt", "yuv420p",
+        "-f", "lavfi", "-t", f"{duracion_seg + 1:.2f}", "-i", f"aevalsrc={expr_musica}:s=22050",
+        "-filter_complex", filter_complex,
+        "-map", "[vout]", "-map", "[aout]",
+        "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23", "-pix_fmt", "yuv420p",
         "-c:a", "aac", "-b:a", "128k",
         "-shortest",
         ruta_salida
     ]
 
-    proceso = subprocess.Popen(comando, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    subprocess.run(comando, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-    for f_idx in range(total_frames):
-        idx_bloque = min(f_idx // frames_por_bloque, len(bloques) - 1) if bloques else 0
-        texto_frase = bloques[idx_bloque] if bloques else ""
-        frame_img = dibujar_escena_turbo(f_idx, fps, duracion_seg, texto_frase, w, h, font_sub)
-        proceso.stdin.write(frame_img.tobytes())
-
-    proceso.stdin.close()
-    proceso.wait()
+    for r in rutas_imgs:
+        if os.path.exists(r):
+            os.remove(r)
     return os.path.exists(ruta_salida)
 
 def crear_portada_imagen(texto_portada, ruta_salida, horizontal=False):
@@ -211,6 +188,8 @@ def generar_mensaje():
         data = request.get_json(silent=True) or {}
         idioma = data.get("idioma", "es")
         genero = data.get("genero", "hombre")
+        estilo = data.get("estilo", "editorial")
+        marca_canal = data.get("marca_canal", "@DailyFaithPeaceTV").strip()
         categoria = data.get("categoria", "ansiedad")
         tema_libre = data.get("tema_libre", "").strip()
         duracion = data.get("duracion", "short")
@@ -226,26 +205,26 @@ def generar_mensaje():
 
         client = genai.Client(api_key=GEMINI_API_KEY)
         prompt = f"""
-        Actúa como un amigo sabio, psicólogo cristiano y consejero cercano que habla con mucha calma, sencillez y cariño.
+        Actúa como un director creativo de videos virales cristianos y psicólogo consejero cercano.
         Situación de hoy: {situacion}.
-        Idioma: {'Español natural y cotidiano' if idioma == 'es' else 'Inglés (USA) natural, cálido y cotidiano'}.
+        Idioma del guion y títulos: {'Español natural y cotidiano' if idioma == 'es' else 'Inglés (USA) natural, cálido y cotidiano'}.
         Extensión del guion: {ext}
 
         REGLAS DE ESTILO PARA QUE SUENE 100% HUMANO Y SUAVE AL ESCUCHAR:
-        - Usa palabras sencillas y cotidianas, como si estuvieras platicando tomando un café con alguien que necesita ánimo.
-        - Evita palabras rebuscadas o sermones regañones. Habla con empatía y paz.
+        - Usa palabras sencillas y cotidianas, como platicando con un amigo que necesita ánimo.
         - Estructura:
           1. Empieza validando lo que siente la persona hoy (primeros 4 segundos).
-          2. Comparte 1 o 2 versículos bíblicos (Reina-Valera 1960 en español / ESV en inglés) explicados en palabras súper simples.
+          2. Comparte 1 o 2 versículos bíblicos (Reina-Valera 1960 en español / ESV en inglés) explicados de forma simple.
           3. Da 3 consejos prácticos y fáciles de hacer hoy mismo.
-          4. Cierra con una oración corta y suave, invitando a guardar el video o enviárselo a alguien que lo necesite.
-        - Escribe ÚNICAMENTE el texto que se leerá en voz alta (sin emojis, sin títulos ni corchetes).
+          4. Cierra con una oración corta y suave, invitando a guardar el video o enviárselo a alguien.
+        - Escribe ÚNICAMENTE el texto hablado en "guion" (sin emojis, sin títulos ni corchetes).
 
-        Devuelve un JSON estricto con estas 4 claves:
+        Devuelve un JSON estricto con estas 5 claves:
         1. "titulo": Título sencillo, cálido y llamativo para YouTube (máximo 60 caracteres).
         2. "guion": El texto completo listo para narrar.
         3. "descripcion": Descripción cálida con el versículo clave, resumen, este enlace: {ENLACE_MONETIZACION} y 6 hashtags (#PazMental #Fe #ConsejosBiblicos #SaludEmocional #Dios #Shorts).
         4. "texto_portada": Frase corta de máximo 4 palabras para la portada.
+        5. "escenas_prompts": Una lista exacta de 4 descripciones en INGLÉS (10 a 15 palabras cada una) de escenas visuales simbólicas para ilustrar la historia (ej: "a person sitting calmly by a window watching sunrise light, peaceful mood", "an open glowing bible on a wooden table with warm morning sunbeams").
         Responde SOLO con el JSON válido.
         """
 
@@ -270,8 +249,16 @@ def generar_mensaje():
         ruta_portada = f"static/portadas/portada_{uid}.jpg"
         crear_portada_imagen(resultado.get("texto_portada", "PAZ EN LA TORMENTA"), ruta_portada, horizontal=es_largo)
 
-        ruta_video = f"static/videos/animacion_{uid}.mp4"
-        exito = generar_video_animado_mp4(resultado["guion"], ruta_audio, ruta_video, segundos_totales, horizontal=es_largo)
+        escenas = resultado.get("escenas_prompts", [
+            "peaceful sunrise over calm mountains with golden light",
+            "an open bible on a wooden desk with warm sunlight",
+            "person walking peacefully on a forest path at dawn",
+            "warm golden rays of light breaking through clouds"
+        ])
+        rutas_imgs = generar_4_ilustraciones_ia(escenas, estilo, marca_canal, horizontal=es_largo)
+
+        ruta_video = f"static/videos/estudio_pro_{uid}.mp4"
+        exito = ensamblar_video_estudio_pro(rutas_imgs, ruta_audio, ruta_srt, ruta_video, segundos_totales, horizontal=es_largo)
 
         resultado["video_url"] = f"/{ruta_video}" if exito else ""
         resultado["audio_url"] = f"/{ruta_audio}"
