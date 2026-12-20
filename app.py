@@ -1,165 +1,179 @@
-import os
-import json
-import asyncio
-import random
-import textwrap
-import requests
-import edge_tts
-from mutagen.mp3 import MP3
-from PIL import Image, ImageDraw, ImageFont
-from flask import Flask, render_template, jsonify, request
-from google import genai
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Estudio Pro - Fábrica de Videos Cristianos</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0b1120; color: #f8fafc; margin: 0; padding: 16px; display: flex; justify-content: center; }
+    .container { max-width: 620px; width: 100%; background: #1e293b; padding: 22px; border-radius: 16px; border: 1px solid #334155; }
+    h1 { font-size: 1.4rem; margin-top: 0; color: #fbbf24; }
+    label { display: block; margin-top: 12px; font-size: 0.9rem; color: #cbd5e1; }
+    select, input, button { width: 100%; padding: 12px; border-radius: 10px; border: none; font-size: 1rem; margin-top: 6px; box-sizing: border-box; }
+    select, input { background: #0f172a; color: #fff; border: 1px solid #475569; }
+    .fila { display: flex; gap: 10px; }
+    .fila > div { flex: 1; }
+    .btn-main { background: linear-gradient(90deg, #d97706, #f59e0b); color: #0f172a; font-weight: bold; margin-top: 18px; cursor: pointer; }
+    .btn-main:disabled { opacity: 0.6; cursor: wait; }
+    .badge-ok { background: #065f46; color: #6ee7b7; padding: 8px 12px; border-radius: 8px; font-weight: bold; text-align: center; margin-top: 14px; }
+    .bloque { background: #0f172a; padding: 14px; border-radius: 10px; margin-top: 14px; border: 1px solid #334155; }
+    .bloque-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .btn-copy { width: auto; padding: 6px 12px; font-size: 0.85rem; background: #2563eb; color: #fff; margin: 0; cursor: pointer; }
+    pre { white-space: pre-wrap; font-family: inherit; margin: 0; font-size: 0.95rem; color: #e2e8f0; }
+    video, audio { width: 100%; margin-top: 8px; border-radius: 10px; background: #000; }
+    .btn-dl { display: block; text-align: center; background: #10b981; color: #fff; text-decoration: none; padding: 12px; border-radius: 8px; font-weight: bold; margin-top: 8px; }
+    .btn-wa { display: block; text-align: center; background: #16a34a; color: #fff; text-decoration: none; padding: 12px; border-radius: 10px; font-weight: bold; margin-top: 14px; }
+    .portada-preview { max-width: 240px; border-radius: 8px; border: 2px solid #f59e0b; display: block; margin: 8px auto; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🕊️ Fábrica Automática de Videos</h1>
+    <p style="font-size:0.9rem; color:#94a3b8;">Te entrega el video .MP4 ya terminado con voz suave, subtítulos, portada y descripción.</p>
 
-app = Flask(__name__)
+    <label>Elige una situación de la vida:</label>
+    <select id="categoria">
+      <option value="ansiedad">🌿 Ansiedad, sobrepensamiento o miedo</option>
+      <option value="finanzas">💼 Deudas, trabajo y provisión financiera</option>
+      <option value="familia">🏡 Paz en el matrimonio y la familia</option>
+      <option value="perdon">🤍 Cómo perdonar y sanar heridas emocionales</option>
+      <option value="fe">🔥 Fortalecer la fe cuando Dios parece en silencio</option>
+      <option value="decisiones">🧭 Cómo tomar decisiones sabias</option>
+      <option value="hijos">👨‍👩‍👧‍👦 Guiar y orar por los hijos</option>
+      <option value="duelo">🕊️ Consuelo tras una pérdida o duelo</option>
+    </select>
 
-GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
-PEXELS_API_KEY = os.environ.get("PEXELS_API_KEY", "")
-ENLACE_MONETIZACION = os.environ.get("ENLACE_MONETIZACION", "https://tu-enlace-aqui.com")
+    <label>O escribe una situación específica (opcional):</label>
+    <input type="text" id="temaLibre" placeholder="Ej: Qué hacer cuando te sientes solo...">
 
-os.makedirs("static/audios", exist_ok=True)
-os.makedirs("static/portadas", exist_ok=True)
+    <div class="fila">
+      <div>
+        <label>Formato:</label>
+        <select id="duracion">
+          <option value="short">⚡ Vertical 9:16 (+1 min Shorts/TikTok)</option>
+          <option value="largo">🎥 Horizontal 16:9 (YouTube Largo)</option>
+        </select>
+      </div>
+      <div>
+        <label>Voz de Estudio:</label>
+        <select id="genero">
+          <option value="hombre">🎙️ Hombre (Suave)</option>
+          <option value="mujer">🎙️ Mujer (Cálida)</option>
+        </select>
+      </div>
+    </div>
 
-SITUACIONES_CRISTIANAS = {
-    "ansiedad": "Qué hacer cuando sientes ansiedad, sobrepensamiento o miedo por el futuro",
-    "finanzas": "Cómo mantener la calma y actuar con sabiduría bíblica en medio de deudas o falta de dinero",
-    "familia": "Cómo mejorar la comunicación, calmar el enojo y traer paz al matrimonio y la familia",
-    "perdon": "Cómo soltar el rencor, sanar el corazón y perdonar cuando duele",
-    "fe": "Qué hacer cuando te sientes cansado por dentro y parece que Dios está en silencio",
-    "decisiones": "Cómo tomar decisiones difíciles sin miedo buscando la guía de Dios"
-}
+    <label>Idioma:</label>
+    <select id="idioma">
+      <option value="es">🇪🇸 Español</option>
+      <option value="en">🇺🇸 Inglés (USA)</option>
+    </select>
 
-async def generar_voz_humana(texto, ruta, idioma="es", genero="hombre"):
-    # Voces más naturales, suaves y conversacionales (sin alterar el pitch para evitar sonido robótico)
-    if idioma == "es":
-        voz = "es-US-AlonsoNeural" if genero == "hombre" else "es-US-PalomaNeural"
-    else:
-        voz = "en-US-AndrewNeural" if genero == "hombre" else "en-US-AvaNeural"
+    <button id="btnCrear" class="btn-main" onclick="generarMensaje()">🎬 Fabricar Video Completo Ahora</button>
+    <p id="status" style="text-align:center; color:#fbbf24; margin-top:12px;"></p>
 
-    communicate = edge_tts.Communicate(texto, voz, rate="-2%")
-    await communicate.save(ruta)
+    <div id="resultados" style="display:none;">
+      <div id="badgeDuracion" class="badge-ok"></div>
 
-def buscar_clips_pexels(query="sunrise nature peaceful", cantidad=4):
-    if not PEXELS_API_KEY:
-        return []
-    try:
-        headers = {"Authorization": PEXELS_API_KEY}
-        url = f"https://pexels.com{query}&orientation=portrait&size=medium&per_page={cantidad}"
-        res = requests.get(url, headers=headers, timeout=10).json()
-        enlaces = []
-        for idx, vid in enumerate(res.get("videos", []), start=1):
-            archivos = vid.get("video_files", [])
-            hd = next((f for f in archivos if f.get("quality") == "hd"), archivos[0] if archivos else None)
-            if hd:
-                enlaces.append({"num": idx, "url": hd["link"]})
-        return enlaces
-    except Exception:
-        return []
+      <div class="bloque" id="bloqueVideo">
+        <div class="bloque-header"><strong>🎬 Tu Video .MP4 Listo para Publicar</strong></div>
+        <video id="videoPlayer" controls></video>
+        <a id="btnVideo" class="btn-dl" style="background:#ef4444; font-size:1.05rem;" download="video_listo_publicar.mp4">⬇️ DESCARGAR VIDEO .MP4 TERMINADO</a>
+      </div>
 
-def crear_portada_imagen(texto_portada, ruta_salida):
-    ancho, alto = 1080, 1920
-    img = Image.new("RGB", (ancho, alto), (15, 23, 42))
-    draw = ImageDraw.Draw(img)
+      <div class="bloque">
+        <div class="bloque-header"><strong>🖼️ Portada / Miniatura Lista</strong></div>
+        <img id="imgPortada" class="portada-preview" alt="Portada generada">
+        <a id="btnPortada" class="btn-dl" style="background:#d97706;" download="portada_youtube.jpg">⬇️ Descargar Portada</a>
+      </div>
 
-    draw.rectangle([(45, 45), (ancho - 45, alto - 45)], outline=(245, 158, 11), width=8)
-    draw.rectangle([(70, 70), (ancho - 70, alto - 70)], outline=(51, 65, 85), width=2)
+      <div class="bloque">
+        <div class="bloque-header"><strong>📋 Título del Video</strong><button class="btn-copy" onclick="copiar('titulo')">Copiar</button></div>
+        <pre id="titulo"></pre>
+      </div>
 
-    try:
-        font_grande = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 95)
-        font_chica = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 42)
-    except Exception:
-        font_grande = ImageFont.load_default()
-        font_chica = ImageFont.load_default()
+      <div class="bloque">
+        <div class="bloque-header"><strong>📝 Descripción + Versículo + Hashtags</strong><button class="btn-copy" onclick="copiar('descripcion')">Copiar</button></div>
+        <pre id="descripcion"></pre>
+      </div>
 
-    draw.text((ancho // 2, 220), "GUÍA BÍBLICA Y EMOCIONAL", font=font_chica, fill=(251, 191, 36), anchor="mm")
+      <div class="bloque">
+        <div class="bloque-header"><strong>🎙️ Respaldo (Audio MP3 y Subtítulos .SRT)</strong></div>
+        <audio id="audioPlayer" controls></audio>
+        <a id="btnAudio" class="btn-dl" download="audio.mp3">⬇️ Descargar Solo Audio MP3</a>
+        <a id="btnSrt" class="btn-dl" style="background:#0284c7;" download="subtitulos.srt">⬇️ Descargar Subtítulos .SRT</a>
+      </div>
 
-    lineas = textwrap.wrap(texto_portada.upper(), width=14)
-    bloque = "\n".join(lineas)
-    draw.multiline_text((ancho // 2, alto // 2), bloque, font=font_grande, fill=(255, 255, 255), align="center", anchor="mm")
+      <a id="btnWhatsapp" class="btn-wa" target="_blank">📲 Enviarme Título y Descripción a WhatsApp</a>
+    </div>
+  </div>
 
-    draw.text((ancho // 2, alto - 220), "PAZ • FE • PROPÓSITO", font=font_chica, fill=(148, 163, 184), anchor="mm")
-    img.save(ruta_salida, "JPEG", quality=92)
+  <script>
+    async function generarMensaje() {
+      const btn = document.getElementById("btnCrear");
+      const status = document.getElementById("status");
+      const resDiv = document.getElementById("resultados");
 
-@app.route("/")
-def index():
-    return render_template("index.html")
+      btn.disabled = true;
+      resDiv.style.display = "none";
+      status.innerText = "⏳ Grabando voz, descargando clips y armando tu video .MP4... (tarda ~25 seg)";
 
-@app.route("/api/generar-mensaje", methods=["POST"])
-def generar_mensaje():
-    try:
-        data = request.get_json(silent=True) or {}
-        idioma = data.get("idioma", "es")
-        genero = data.get("genero", "hombre")
-        categoria = data.get("categoria", "ansiedad")
-        tema_libre = data.get("tema_libre", "").strip()
-        duracion = data.get("duracion", "short")
+      try {
+        const resp = await fetch("/api/generar-mensaje", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            categoria: document.getElementById("categoria").value,
+            tema_libre: document.getElementById("temaLibre").value,
+            duracion: document.getElementById("duracion").value,
+            genero: document.getElementById("genero").value,
+            idioma: document.getElementById("idioma").value
+          })
+        });
+        const data = await resp.json();
 
-        situacion = tema_libre if tema_libre else SITUACIONES_CRISTIANAS.get(categoria, SITUACIONES_CRISTIANAS["ansiedad"])
+        if (data.ok) {
+          status.innerText = "✅ ¡Video fabricado! Descárgalo y súbelo directo a YouTube y TikTok.";
+          document.getElementById("badgeDuracion").innerText =
+            `⏱️ Duración: ${data.duracion_real} ${data.apto_monetizar ? '• ✅ Apto para monetizar (+1 min)' : ''}`;
 
-        ext = (
-            "ESTRICTO: Entre 195 y 215 palabras exactas, para que dure entre 65 y 78 segundos (más de 1 minuto)."
-            if duracion == "short"
-            else "1,250 a 1,450 palabras dividido en charla cercana, fundamento bíblico y pasos sencillos (para video largo de 8 a 10 minutos)."
-        )
+          const bloqueVideo = document.getElementById("bloqueVideo");
+          if (data.video_url) {
+            document.getElementById("videoPlayer").src = data.video_url;
+            document.getElementById("btnVideo").href = data.video_url;
+            bloqueVideo.style.display = "block";
+          } else {
+            bloqueVideo.style.display = "none";
+          }
 
-        client = genai.Client(api_key=GEMINI_API_KEY)
-        prompt = f"""
-        Actúa como un amigo sabio, psicólogo cristiano y consejero cercano que habla con mucha calma, sencillez y cariño.
-        Situación de hoy: {situacion}.
-        Idioma: {'Español natural y cotidiano' if idioma == 'es' else 'Inglés (USA) natural, cálido y cotidiano'}.
-        Extensión del guion: {ext}
+          document.getElementById("audioPlayer").src = data.audio_url;
+          document.getElementById("btnAudio").href = data.audio_url;
+          document.getElementById("btnSrt").href = data.srt_url;
 
-        REGLAS DE ESTILO PARA QUE SUENE 100% HUMANO Y SUAVE AL ESCUCHAR:
-        - Usa palabras sencillas y cotidianas, como si estuvieras platicando tomando un café con alguien que necesita ánimo.
-        - Evita palabras rebuscadas, técnicas o sermones regañones. Habla con empatía y paz.
-        - Usa frases cortas con comas y puntos naturales para que la lectura respire suavemente.
-        - Estructura:
-          1. Empieza validando lo que siente la persona hoy (primeros 4 segundos).
-          2. Comparte 1 o 2 versículos bíblicos (Reina-Valera 1960 en español / ESV en inglés) explicados en palabras súper simples.
-          3. Da 3 consejos prácticos y fáciles de hacer hoy mismo para calmar la mente y confiar en Dios.
-          4. Cierra con una oración corta y suave, invitando a guardar el video o enviárselo a alguien que lo necesite.
-        - Escribe ÚNICAMENTE el texto que se leerá en voz alta (sin emojis, sin títulos ni corchetes).
+          document.getElementById("imgPortada").src = data.portada_url;
+          document.getElementById("btnPortada").href = data.portada_url;
 
-        Devuelve un JSON estricto con estas 6 claves:
-        1. "titulo": Título sencillo, cálido y llamativo para YouTube (máximo 60 caracteres).
-        2. "guion": El texto completo listo para narrar.
-        3. "busqueda_pexels": 2 palabras en inglés para buscar videos tranquilos (ej: "sunrise mountains", "calm ocean", "reading bible", "peaceful forest").
-        4. "escenas_capcut": Lista numerada de 7 escenas tranquilas sugeridas para CapCut.
-        5. "descripcion": Descripción cálida con el versículo clave, resumen, este enlace: {ENLACE_MONETIZACION} y 6 hashtags (#PazMental #Fe #ConsejosBiblicos #SaludEmocional #Dios #Shorts).
-        6. "texto_portada": Frase corta de máximo 4 palabras para la portada.
-        Responde SOLO con el JSON válido.
-        """
+          document.getElementById("titulo").innerText = data.titulo;
+          document.getElementById("descripcion").innerText = data.descripcion;
 
-        response = client.models.generate_content(
-            model="gemini-3.5-flash-lite",
-            contents=prompt,
-        )
-        limpio = response.text.strip().replace("```json", "").replace("```", "").strip()
-        resultado = json.loads(limpio)
+          const textoWa = encodeURIComponent(`*${data.titulo}*\n\n${data.descripcion}`);
+          document.getElementById("btnWhatsapp").href = `https://wa.me{textoWa}`;
 
-        uid = random.randint(1000, 9999)
-        ruta_audio = f"static/audios/mensaje_{uid}.mp3"
-        asyncio.run(generar_voz_humana(resultado["guion"], ruta_audio, idioma, genero))
+          resDiv.style.display = "block";
+        } else {
+          status.innerText = "❌ Error: " + data.error;
+        }
+      } catch (e) {
+        status.innerText = "❌ Error de conexión (si elegiste video largo, asegúrate de poner --timeout 180 en Render).";
+      } finally {
+        btn.disabled = false;
+      }
+    }
 
-        audio_info = MP3(ruta_audio)
-        segundos_totales = int(audio_info.info.length)
-        mins = segundos_totales // 60
-        segs = segundos_totales % 60
-        duracion_texto = f"{mins} min {segs:02d} seg"
-
-        ruta_portada = f"static/portadas/portada_{uid}.jpg"
-        crear_portada_imagen(resultado.get("texto_portada", "PAZ EN LA TORMENTA"), ruta_portada)
-
-        clips = buscar_clips_pexels(resultado.get("busqueda_pexels", "peaceful nature"), 4)
-
-        resultado["audio_url"] = f"/{ruta_audio}"
-        resultado["portada_url"] = f"/{ruta_portada}"
-        resultado["duracion_real"] = duracion_texto
-        resultado["apto_monetizar"] = segundos_totales >= 60
-        resultado["clips_pexels"] = clips
-        resultado["ok"] = True
-        return jsonify(resultado)
-    except Exception as e:
-        return jsonify({"ok": False, "error": str(e)}), 500
-
-if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
+    function copiar(id) {
+      navigator.clipboard.writeText(document.getElementById(id).innerText);
+      alert("¡Copiado!");
+    }
+  </script>
+</body>
+</html>
