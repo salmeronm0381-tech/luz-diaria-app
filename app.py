@@ -62,7 +62,6 @@ async def generar_voz_y_srt(texto, ruta_mp3, ruta_srt, idioma="es", genero="homb
         srt_file.write(submaker.get_srt())
 
 def generar_4_ilustraciones_ia(prompts_escenas, estilo_key, marca_canal, horizontal=False):
-    """Genera 4 ilustraciones únicas de alta calidad con IA y estampa la marca del canal."""
     w, h = (1280, 720) if horizontal else (720, 1280)
     estilo_desc = ESTILOS_VISUALES.get(estilo_key, ESTILOS_VISUALES["editorial"])
     rutas = []
@@ -87,11 +86,9 @@ def generar_4_ilustraciones_ia(prompts_escenas, estilo_key, marca_canal, horizon
             else:
                 raise Exception("Fallback")
         except Exception:
-            # Respaldo elegante degradado si tarda la red
             img_fb = Image.new("RGB", (w, h), (18 + idx * 10, 28 + idx * 8, 52))
             img_fb.save(ruta_img, "JPEG")
 
-        # Oscurecer ligeramente para que los subtítulos resalten y poner marca de agua limpia
         img = Image.open(ruta_img).convert("RGB")
         img = img.point(lambda p: int(p * 0.82))
         if marca_canal:
@@ -103,7 +100,6 @@ def generar_4_ilustraciones_ia(prompts_escenas, estilo_key, marca_canal, horizon
     return rutas
 
 def ensamblar_video_estudio_pro(rutas_imgs, ruta_audio, ruta_srt, ruta_salida, duracion_seg, horizontal=False):
-    """Une las 4 ilustraciones con movimiento lento de cámara (zoompan), música armónica y subtítulos."""
     w, h = (1280, 720) if horizontal else (720, 1280)
     fps = 24
     dur_por_escena = (duracion_seg + 0.6) / max(len(rutas_imgs), 1)
@@ -113,7 +109,6 @@ def ensamblar_video_estudio_pro(rutas_imgs, ruta_audio, ruta_srt, ruta_salida, d
     filtros_escenas = []
     for i, ruta in enumerate(rutas_imgs):
         inputs.extend(["-loop", "1", "-t", f"{dur_por_escena:.2f}", "-i", ruta])
-        # Movimiento suave de cámara hacia adelante (Ken Burns) ultra ligero
         filtros_escenas.append(
             f"[{i}:v]scale={int(w*1.12)}:{int(h*1.12)},"
             f"zoompan=z='min(zoom+0.0006,1.12)':d={frames_por_escena}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s={w}x{h}:fps={fps}[v{i}]"
@@ -131,7 +126,6 @@ def ensamblar_video_estudio_pro(rutas_imgs, ruta_audio, ruta_srt, ruta_salida, d
     idx_audio = len(rutas_imgs)
     idx_musica = idx_audio + 1
 
-    # Melodía armónica ambiental suave generada al instante (Acordes Do-La-Fa-Sol, 100% libre de copyright)
     expr_musica = "0.035*(sin(2*PI*261.63*t)+0.7*sin(2*PI*329.63*t)+0.6*sin(2*PI*392.00*t))*exp(-0.2*mod(t,4))"
     filtro_audio = f"[{idx_audio}:a][{idx_musica}:a]amix=inputs=2:duration=first:dropout_transition=2[aout]"
 
@@ -228,10 +222,21 @@ def generar_mensaje():
         Responde SOLO con el JSON válido.
         """
 
-        response = client.models.generate_content(
-            model="gemini-3.5-flash-lite",
-            contents=prompt,
-        )
+        response = None
+        for modelo_backup in ["gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.0-flash"]:
+            try:
+                response = client.models.generate_content(
+                    model=modelo_backup,
+                    contents=prompt,
+                )
+                if response and response.text:
+                    break
+            except Exception:
+                continue
+
+        if not response or not response.text:
+            raise Exception("Los servidores de IA están saturados en este instante. Espera 10 segundos y vuelve a intentar.")
+
         limpio = response.text.strip().replace("```json", "").replace("```", "").strip()
         resultado = json.loads(limpio)
 
