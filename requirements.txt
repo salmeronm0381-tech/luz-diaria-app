@@ -5,4 +5,4 @@ edge-tts
 requests
 Pillow
 mutagen
-google-api-python-client
+imageio-ffmpeg
