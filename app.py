@@ -53,134 +53,116 @@ async def generar_voz_y_srt(texto, ruta_mp3, ruta_srt, idioma="es", genero="homb
     with open(ruta_srt, "w", encoding="utf-8") as srt_file:
         srt_file.write(submaker.get_srt())
 
-def dibujar_escena_pro(frame_idx, fps, duracion_total, texto_actual, ancho_final, alto_final):
-    """Dibuja animación 2D en alta calidad con suavizado, fondos dinámicos y personaje expresivo."""
-    escala = 2  # Renderizado 2x para bordes súper lisos (anti-aliasing)
-    w, h = ancho_final * escala, alto_final * escala
+def dibujar_escena_turbo(frame_idx, fps, duracion_total, texto_actual, w, h, font_sub):
+    """Dibuja animación 2D directa y ultra rápida."""
     t = frame_idx / fps
     progreso = min(t / max(duracion_total, 1), 1.0)
 
-    # Color de fondo que evoluciona de azul noche (problema) a cielo cálido (esperanza)
     r_bg = int(14 + 28 * progreso)
     g_bg = int(22 + 24 * progreso)
     b_bg = int(42 + 12 * progreso)
     img = Image.new("RGB", (w, h), (r_bg, g_bg, b_bg))
     draw = ImageDraw.Draw(img)
 
-    cx, cy = w // 2, int(h * 0.43)
-
-    # 1. Aura / Sol de esperanza detrás del personaje
-    radio_aura = int((260 + 180 * progreso + 20 * math.sin(t * 2.2)) * escala / 2)
+    cx, cy = w // 2, int(h * 0.42)
+    radio_aura = int(130 + 90 * progreso + 10 * math.sin(t * 2.2))
     color_aura = (36, 52, 84) if progreso < 0.4 else ((60, 68, 95) if progreso < 0.75 else (110, 82, 34))
     draw.ellipse([cx - radio_aura, cy - radio_aura, cx + radio_aura, cy + radio_aura], fill=color_aura)
 
-    # 2. Elementos de escena según la etapa del mensaje
     if progreso < 0.35:
-        # Etapa 1: Nubes suaves de preocupación que se mueven lento
-        for idx_n, offset_n in enumerate([-260, 240]):
-            nx = int(cx + offset_n + math.sin(t + idx_n) * 30)
-            ny = int(h * 0.22 + idx_n * 40)
-            draw.ellipse([nx - 90, ny - 45, nx + 90, ny + 45], fill=(51, 65, 85))
-            draw.ellipse([nx - 50, ny - 70, nx + 60, ny + 30], fill=(71, 85, 105))
+        for idx_n, offset_n in enumerate([-130, 120]):
+            nx = int(cx + offset_n + math.sin(t + idx_n) * 15)
+            ny = int(h * 0.22 + idx_n * 20)
+            draw.ellipse([nx - 45, ny - 22, nx + 45, ny + 22], fill=(51, 65, 85))
     elif progreso < 0.72:
-        # Etapa 2: Destellos dorados de sabiduría / Palabra
-        for i in range(10):
-            ang = (i * 36 + t * 18) * math.pi / 180
-            rx = int(cx + math.cos(ang) * (240 + 25 * math.sin(t * 2 + i)))
-            ry = int(cy + math.sin(ang) * (240 + 25 * math.cos(t * 2 + i)))
-            draw.ellipse([rx - 10, ry - 10, rx + 10, ry + 10], fill=(251, 191, 36))
+        for i in range(8):
+            ang = (i * 45 + t * 18) * math.pi / 180
+            rx = int(cx + math.cos(ang) * 125)
+            ry = int(cy + math.sin(ang) * 125)
+            draw.ellipse([rx - 5, ry - 5, rx + 5, ry + 5], fill=(251, 191, 36))
     else:
-        # Etapa 3: Montañas minimalistas y amanecer dorado en el horizonte
         horizonte = int(h * 0.56)
-        draw.polygon([(0, horizonte + 180), (int(w * 0.28), horizonte - 40), (int(w * 0.58), horizonte + 180)], fill=(30, 41, 59))
-        draw.polygon([(int(w * 0.42), horizonte + 180), (int(w * 0.75), horizonte - 60), (w, horizonte + 180)], fill=(24, 34, 52))
+        draw.polygon([(0, horizonte + 90), (int(w * 0.28), horizonte - 20), (int(w * 0.58), horizonte + 90)], fill=(30, 41, 59))
+        draw.polygon([(int(w * 0.42), horizonte + 90), (int(w * 0.75), horizonte - 30), (w, horizonte + 90)], fill=(24, 34, 52))
 
-    # 3. Personaje estilo ilustración limpia (con respiración y movimiento de cabeza)
-    resp_y = int(math.sin(t * 2.8) * 10)
-    inclinacion_x = int(math.sin(t * 1.4) * 6)
+    resp_y = int(math.sin(t * 2.8) * 5)
+    hx, hy = cx, cy + resp_y
 
-    # Cuerpo / Hombros con cuello
-    draw.rectangle([cx - 32 + inclinacion_x, cy + 110 + resp_y, cx + 32 + inclinacion_x, cy + 175 + resp_y], fill=(226, 232, 240))
-    draw.pieslice([cx - 210, cy + 150 + resp_y, cx + 210, cy + 480 + resp_y], 180, 360, fill=(248, 250, 252), outline=(30, 41, 59), width=10)
+    # Torso y cabeza
+    draw.pieslice([cx - 105, cy + 75 + resp_y, cx + 105, cy + 240 + resp_y], 180, 360, fill=(248, 250, 252), outline=(30, 41, 59), width=4)
+    draw.ellipse([hx - 66, hy - 66, hx + 66, hy + 66], fill=(255, 255, 255), outline=(30, 41, 59), width=5)
 
-    # Cabeza
-    r_cab = 132
-    hx, hy = cx + inclinacion_x, cy + resp_y
-    draw.ellipse([hx - r_cab, hy - r_cab, hx + r_cab, hy + r_cab], fill=(255, 255, 255), outline=(30, 41, 59), width=10)
-
-    # Ojos con parpadeo natural
-    parpadeo = (frame_idx % int(fps * 3.4)) < 3
-    ojo_y = hy - 22
+    # Ojos con parpadeo
+    parpadeo = (frame_idx % int(fps * 3.5)) < 2
+    ojo_y = hy - 11
     if parpadeo:
-        draw.line([hx - 62, ojo_y, hx - 24, ojo_y], fill=(15, 23, 42), width=9)
-        draw.line([hx + 24, ojo_y, hx + 62, ojo_y], fill=(15, 23, 42), width=9)
+        draw.line([hx - 31, ojo_y, hx - 12, ojo_y], fill=(15, 23, 42), width=4)
+        draw.line([hx + 12, ojo_y, hx + 31, ojo_y], fill=(15, 23, 42), width=4)
     else:
-        draw.ellipse([hx - 56, ojo_y - 14, hx - 28, ojo_y + 14], fill=(15, 23, 42))
-        draw.ellipse([hx + 28, ojo_y - 14, hx + 56, ojo_y + 14], fill=(15, 23, 42))
-        # Brillo en los ojos
-        draw.ellipse([hx - 48, ojo_y - 8, hx - 40, ojo_y], fill=(255, 255, 255))
-        draw.ellipse([hx + 36, ojo_y - 8, hx + 44, ojo_y], fill=(255, 255, 255))
+        draw.ellipse([hx - 28, ojo_y - 7, hx - 14, ojo_y + 7], fill=(15, 23, 42))
+        draw.ellipse([hx + 14, ojo_y - 7, hx + 28, ojo_y + 7], fill=(15, 23, 42))
 
-    # Cejas expresivas
+    # Cejas
     if progreso < 0.35:
-        draw.line([hx - 66, ojo_y - 30, hx - 24, ojo_y - 42], fill=(15, 23, 42), width=8)
-        draw.line([hx + 24, ojo_y - 42, hx + 66, ojo_y - 30], fill=(15, 23, 42), width=8)
+        draw.line([hx - 33, ojo_y - 15, hx - 12, ojo_y - 21], fill=(15, 23, 42), width=4)
+        draw.line([hx + 12, ojo_y - 21, hx + 33, ojo_y - 15], fill=(15, 23, 42), width=4)
     else:
-        draw.arc([hx - 66, ojo_y - 48, hx - 20, ojo_y - 18], 180, 360, fill=(15, 23, 42), width=8)
-        draw.arc([hx + 20, ojo_y - 48, hx + 66, ojo_y - 18], 180, 360, fill=(15, 23, 42), width=8)
+        draw.arc([hx - 33, ojo_y - 24, hx - 10, ojo_y - 9], 180, 360, fill=(15, 23, 42), width=4)
+        draw.arc([hx + 10, ojo_y - 24, hx + 33, ojo_y - 9], 180, 360, fill=(15, 23, 42), width=4)
 
-    # Boca sincronizada con ritmo natural del habla
-    boca_y = hy + 46
-    apertura = abs(math.sin(t * 13.5)) * 24
-    if apertura > 6:
-        draw.ellipse([hx - 26, boca_y - apertura / 2, hx + 26, boca_y + apertura / 2], fill=(15, 23, 42))
+    # Boca hablando
+    boca_y = hy + 23
+    apertura = abs(math.sin(t * 13.5)) * 12
+    if apertura > 3:
+        draw.ellipse([hx - 13, boca_y - apertura / 2, hx + 13, boca_y + apertura / 2], fill=(15, 23, 42))
     else:
-        draw.arc([hx - 34, boca_y - 10, hx + 34, boca_y + 16], 10, 170, fill=(15, 23, 42), width=8)
+        draw.arc([hx - 17, boca_y - 5, hx + 17, boca_y + 8], 10, 170, fill=(15, 23, 42), width=4)
 
-    # 4. Barra de progreso superior dorada
-    draw.rectangle([0, 0, int(w * progreso), 22], fill=(245, 158, 11))
+    # Barra progreso
+    draw.rectangle([0, 0, int(w * progreso), 10], fill=(245, 158, 11))
 
-    # 5. Subtítulos modernos en tarjeta limpia
+    # Subtítulo
     if texto_actual:
-        try:
-            font_sub = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 84 if w < h else 76)
-        except Exception:
-            font_sub = ImageFont.load_default()
-
         lineas = textwrap.wrap(texto_actual.upper(), width=19 if w < h else 34)
         bloque = "\n".join(lineas[:3])
         sub_y = int(h * 0.77)
 
         bbox = draw.multiline_textbbox((w // 2, sub_y), bloque, font=font_sub, align="center", anchor="mm")
-        pad = 34
+        pad = 16
         draw.rounded_rectangle(
             [bbox[0] - pad, bbox[1] - pad, bbox[2] + pad, bbox[3] + pad],
-            radius=28,
-            fill=(11, 17, 32),
-            outline=(245, 158, 11),
-            width=5
+            radius=14, fill=(11, 17, 32), outline=(245, 158, 11), width=3
         )
         draw.multiline_text((w // 2, sub_y), bloque, font=font_sub, fill=(255, 255, 255), align="center", anchor="mm")
 
-    # Reducir a tamaño final con suavizado LANCZOS para líneas ultra limpias
-    return img.resize((ancho_final, alto_final), Image.Resampling.LANCZOS)
+    return img
 
 def generar_video_animado_mp4(guion, ruta_audio, ruta_salida, duracion_seg, horizontal=False):
-    ancho, alto = (1280, 720) if horizontal else (720, 1280)
-    fps = 12
+    w, h = (960, 540) if horizontal else (540, 960)
+    fps = 8
     total_frames = int((duracion_seg + 0.5) * fps)
+
+    try:
+        font_sub = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 34 if w < h else 32)
+    except Exception:
+        font_sub = ImageFont.load_default()
 
     palabras = guion.split()
     bloques = [" ".join(palabras[i:i + 4]) for i in range(0, len(palabras), 4)]
     frames_por_bloque = max(total_frames // max(len(bloques), 1), 1)
 
+    # Incluye música ambiental suave generada directo por FFmpeg en 0.1 seg (cero copyright)
     comando = [
         FFMPEG_EXE, "-y",
         "-f", "rawvideo", "-vcodec", "rawvideo",
-        "-s", f"{ancho}x{alto}", "-pix_fmt", "rgb24", "-r", str(fps),
+        "-s", f"{w}x{h}", "-pix_fmt", "rgb24", "-r", str(fps),
         "-i", "-",
         "-i", ruta_audio,
-        "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23", "-pix_fmt", "yuv420p",
+        "-f", "lavfi", "-t", str(duracion_seg + 1),
+        "-i", "anoisesrc=color=pink:amplitude=0.012",
+        "-filter_complex", "[1:a][2:a]amix=inputs=2:duration=first[aout]",
+        "-map", "0:v", "-map", "[aout]",
+        "-c:v", "libx264", "-preset", "ultrafast", "-crf", "24", "-pix_fmt", "yuv420p",
         "-c:a", "aac", "-b:a", "128k",
         "-shortest",
         ruta_salida
@@ -191,7 +173,7 @@ def generar_video_animado_mp4(guion, ruta_audio, ruta_salida, duracion_seg, hori
     for f_idx in range(total_frames):
         idx_bloque = min(f_idx // frames_por_bloque, len(bloques) - 1) if bloques else 0
         texto_frase = bloques[idx_bloque] if bloques else ""
-        frame_img = dibujar_escena_pro(f_idx, fps, duracion_seg, texto_frase, ancho, alto)
+        frame_img = dibujar_escena_turbo(f_idx, fps, duracion_seg, texto_frase, w, h, font_sub)
         proceso.stdin.write(frame_img.tobytes())
 
     proceso.stdin.close()
