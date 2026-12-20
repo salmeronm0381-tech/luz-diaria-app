@@ -1,0 +1,11 @@
+flask
+gunicorn
+google-genai
+edge-tts
+moviepy==1.0.3
+imageio-ffmpeg
+Pillow
+numpy
+requests
+google-api-python-client
+google-auth-oauthlib
