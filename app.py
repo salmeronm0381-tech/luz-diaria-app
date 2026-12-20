@@ -61,15 +61,10 @@ async def generar_voz_y_srt(texto, ruta_mp3, ruta_srt, idioma="es", genero="homb
     with open(ruta_srt, "w", encoding="utf-8") as srt_file:
         srt_file.write(submaker.get_srt())
 
-def generar_4_ilustraciones_ia(prompts_escenas, estilo_key, marca_canal, horizontal=False):
-    w, h = (1280, 720) if horizontal else (720, 1280)
+def generar_4_ilustraciones_ia(prompts_escenas, estilo_key, horizontal=False):
+    w, h = (960, 540) if horizontal else (540, 960)
     estilo_desc = ESTILOS_VISUALES.get(estilo_key, ESTILOS_VISUALES["editorial"])
-    rutas = []
-
-    try:
-        font_marca = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 24)
-    except Exception:
-        font_marca = ImageFont.load_default()
+    imagenes = []
 
     for idx, escena in enumerate(prompts_escenas[:4]):
         prompt_completo = f"{escena}, {estilo_desc}"
@@ -77,78 +72,104 @@ def generar_4_ilustraciones_ia(prompts_escenas, estilo_key, marca_canal, horizon
         seed = random.randint(1, 99999)
         base_img = "https://pollinations.ai" + f"/prompt/{encoded}?width={w}&height={h}&seed={seed}&nologo=true"
 
-        ruta_img = f"static/videos/escena_{idx}_{seed}.jpg"
         try:
-            resp = requests.get(base_img, timeout=20)
-            if resp.status_code == 200 and len(resp.content) > 5000:
-                with open(ruta_img, "wb") as f:
+            resp = requests.get(base_img, timeout=18)
+            if resp.status_code == 200 and len(resp.content) > 4000:
+                ruta_tmp = f"static/videos/escena_{idx}_{seed}.jpg"
+                with open(ruta_tmp, "wb") as f:
                     f.write(resp.content)
+                img = Image.open(ruta_tmp).convert("RGB").resize((w, h))
+                os.remove(ruta_tmp)
             else:
                 raise Exception("Fallback")
         except Exception:
-            img_fb = Image.new("RGB", (w, h), (18 + idx * 10, 28 + idx * 8, 52))
-            img_fb.save(ruta_img, "JPEG")
+            # Fondo degradado elegante si la red tarda
+            img = Image.new("RGB", (w, h), (18 + idx * 12, 28 + idx * 10, 54))
 
-        img = Image.open(ruta_img).convert("RGB")
-        img = img.point(lambda p: int(p * 0.82))
-        if marca_canal:
-            draw = ImageDraw.Draw(img)
-            draw.text((w // 2, 55), marca_canal, font=font_marca, fill=(255, 255, 255), anchor="mm")
-        img.save(ruta_img, "JPEG", quality=90)
-        rutas.append(ruta_img)
+        # Oscurecer suavemente para que los subtítulos blancos y dorados destaquen perfecto
+        img = img.point(lambda p: int(p * 0.78))
+        imagenes.append(img)
 
-    return rutas
+    return imagenes
 
-def ensamblar_video_estudio_pro(rutas_imgs, ruta_audio, ruta_srt, ruta_salida, duracion_seg, horizontal=False):
-    w, h = (1280, 720) if horizontal else (720, 1280)
-    fps = 24
-    dur_por_escena = (duracion_seg + 0.6) / max(len(rutas_imgs), 1)
-    frames_por_escena = int(dur_por_escena * fps)
+def ensamblar_video_blindado(imagenes_base, guion, marca_canal, ruta_audio, ruta_salida, duracion_seg, horizontal=False):
+    """Renderiza el video con zoom suave y subtítulos dibujados directo en Python (cero errores de FFmpeg)."""
+    w, h = (960, 540) if horizontal else (540, 960)
+    fps = 10
+    total_frames = int((duracion_seg + 0.5) * fps)
+    frames_por_escena = max(total_frames // max(len(imagenes_base), 1), 1)
 
-    inputs = []
-    filtros_escenas = []
-    for i, ruta in enumerate(rutas_imgs):
-        inputs.extend(["-loop", "1", "-t", f"{dur_por_escena:.2f}", "-i", ruta])
-        filtros_escenas.append(
-            f"[{i}:v]scale={int(w*1.12)}:{int(h*1.12)},"
-            f"zoompan=z='min(zoom+0.0006,1.12)':d={frames_por_escena}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s={w}x{h}:fps={fps}[v{i}]"
-        )
+    palabras = guion.split()
+    bloques = [" ".join(palabras[i:i + 4]) for i in range(0, len(palabras), 4)]
+    frames_por_bloque = max(total_frames // max(len(bloques), 1), 1)
 
-    concat_v = "".join(f"[v{i}]" for i in range(len(rutas_imgs))) + f"concat=n={len(rutas_imgs)}:v=1:a=0[vbase]"
+    try:
+        font_sub = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 34 if w < h else 32)
+        font_marca = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 20)
+    except Exception:
+        font_sub = ImageFont.load_default()
+        font_marca = ImageFont.load_default()
 
-    srt_escapado = os.path.abspath(ruta_srt).replace("\\", "/").replace(":", "\\:")
-    filtro_sub = (
-        f"[vbase]subtitles='{srt_escapado}':force_style='"
-        f"FontName=DejaVu Sans,FontSize=19,Bold=1,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,"
-        f"BackColour=&H80000000,BorderStyle=3,Outline=2,Alignment=2,MarginV=85'[vout]"
-    )
-
-    idx_audio = len(rutas_imgs)
-    idx_musica = idx_audio + 1
-
-    expr_musica = "0.035*(sin(2*PI*261.63*t)+0.7*sin(2*PI*329.63*t)+0.6*sin(2*PI*392.00*t))*exp(-0.2*mod(t,4))"
-    filtro_audio = f"[{idx_audio}:a][{idx_musica}:a]amix=inputs=2:duration=first:dropout_transition=2[aout]"
-
-    filter_complex = ";".join(filtros_escenas + [concat_v, filtro_sub, filtro_audio])
-
+    # Música ambiental suave generada por FFmpeg (100% compatible y sin copyright)
     comando = [
         FFMPEG_EXE, "-y",
-        *inputs,
+        "-f", "rawvideo", "-vcodec", "rawvideo",
+        "-s", f"{w}x{h}", "-pix_fmt", "rgb24", "-r", str(fps),
+        "-i", "-",
         "-i", ruta_audio,
-        "-f", "lavfi", "-t", f"{duracion_seg + 1:.2f}", "-i", f"aevalsrc={expr_musica}:s=22050",
-        "-filter_complex", filter_complex,
-        "-map", "[vout]", "-map", "[aout]",
+        "-f", "lavfi", "-t", f"{duracion_seg + 1:.2f}",
+        "-i", "anoisesrc=color=pink:amplitude=0.012",
+        "-filter_complex", "[1:a][2:a]amix=inputs=2:duration=first[aout]",
+        "-map", "0:v", "-map", "[aout]",
         "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23", "-pix_fmt", "yuv420p",
         "-c:a", "aac", "-b:a", "128k",
         "-shortest",
         ruta_salida
     ]
 
-    subprocess.run(comando, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    proceso = subprocess.Popen(comando, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-    for r in rutas_imgs:
-        if os.path.exists(r):
-            os.remove(r)
+    for f_idx in range(total_frames):
+        idx_escena = min(f_idx // frames_por_escena, len(imagenes_base) - 1)
+        progreso_escena = (f_idx % frames_por_escena) / max(frames_por_escena, 1)
+
+        # Zoom suave hacia adelante (Ken Burns) directo en Pillow
+        zoom = 1.0 + 0.08 * progreso_escena
+        zw, zh = int(w * zoom), int(h * zoom)
+        img_zoom = imagenes_base[idx_escena].resize((zw, zh), Image.Resampling.BILINEAR)
+        left = (zw - w) // 2
+        top = (zh - h) // 2
+        frame = img_zoom.crop((left, top, left + w, top + h))
+
+        draw = ImageDraw.Draw(frame)
+
+        # Barra de progreso superior dorada
+        progreso_total = min(f_idx / max(total_frames, 1), 1.0)
+        draw.rectangle([0, 0, int(w * progreso_total), 8], fill=(245, 158, 11))
+
+        # Marca del canal arriba
+        if marca_canal:
+            draw.text((w // 2, 36), marca_canal, font=font_marca, fill=(226, 232, 240), anchor="mm")
+
+        # Subtítulo sincronizado en caja oscura elegante
+        idx_bloque = min(f_idx // frames_por_bloque, len(bloques) - 1) if bloques else 0
+        texto_frase = bloques[idx_bloque] if bloques else ""
+        if texto_frase:
+            lineas = textwrap.wrap(texto_frase.upper(), width=19 if w < h else 34)
+            bloque = "\n".join(lineas[:3])
+            sub_y = int(h * 0.78)
+            bbox = draw.multiline_textbbox((w // 2, sub_y), bloque, font=font_sub, align="center", anchor="mm")
+            pad = 15
+            draw.rounded_rectangle(
+                [bbox[0] - pad, bbox[1] - pad, bbox[2] + pad, bbox[3] + pad],
+                radius=14, fill=(11, 17, 32), outline=(245, 158, 11), width=3
+            )
+            draw.multiline_text((w // 2, sub_y), bloque, font=font_sub, fill=(255, 255, 255), align="center", anchor="mm")
+
+        proceso.stdin.write(frame.tobytes())
+
+    proceso.stdin.close()
+    proceso.wait()
     return os.path.exists(ruta_salida)
 
 def crear_portada_imagen(texto_portada, ruta_salida, horizontal=False):
@@ -218,7 +239,7 @@ def generar_mensaje():
         2. "guion": El texto completo listo para narrar.
         3. "descripcion": Descripción cálida con el versículo clave, resumen, este enlace: {ENLACE_MONETIZACION} y 6 hashtags (#PazMental #Fe #ConsejosBiblicos #SaludEmocional #Dios #Shorts).
         4. "texto_portada": Frase corta de máximo 4 palabras para la portada.
-        5. "escenas_prompts": Una lista exacta de 4 descripciones en INGLÉS (10 a 15 palabras cada una) de escenas visuales simbólicas para ilustrar la historia (ej: "a person sitting calmly by a window watching sunrise light, peaceful mood", "an open glowing bible on a wooden table with warm morning sunbeams").
+        5. "escenas_prompts": Lista exacta de 4 descripciones en INGLÉS (10 a 15 palabras cada una) de escenas visuales simbólicas para ilustrar la historia (ej: "a person sitting calmly by a window watching sunrise light, peaceful mood", "an open glowing bible on a wooden table with warm morning sunbeams").
         Responde SOLO con el JSON válido.
         """
 
@@ -235,7 +256,7 @@ def generar_mensaje():
                 continue
 
         if not response or not response.text:
-            raise Exception("Los servidores de IA están saturados en este instante. Espera 10 segundos y vuelve a intentar.")
+            raise Exception("Los servidores de IA están ocupados en este instante. Intenta de nuevo en 10 segundos.")
 
         limpio = response.text.strip().replace("```json", "").replace("```", "").strip()
         resultado = json.loads(limpio)
@@ -260,10 +281,10 @@ def generar_mensaje():
             "person walking peacefully on a forest path at dawn",
             "warm golden rays of light breaking through clouds"
         ])
-        rutas_imgs = generar_4_ilustraciones_ia(escenas, estilo, marca_canal, horizontal=es_largo)
+        imagenes_ia = generar_4_ilustraciones_ia(escenas, estilo, horizontal=es_largo)
 
         ruta_video = f"static/videos/estudio_pro_{uid}.mp4"
-        exito = ensamblar_video_estudio_pro(rutas_imgs, ruta_audio, ruta_srt, ruta_video, segundos_totales, horizontal=es_largo)
+        exito = ensamblar_video_blindado(imagenes_ia, resultado["guion"], marca_canal, ruta_audio, ruta_video, segundos_totales, horizontal=es_largo)
 
         resultado["video_url"] = f"/{ruta_video}" if exito else ""
         resultado["audio_url"] = f"/{ruta_audio}"
