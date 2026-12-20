@@ -3,23 +3,23 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Estudio Pro - Fábrica de Videos Animados</title>
+  <title>Estudio Cine AI - Fábrica de Videos Exclusivos</title>
   <style>
-    body { font-family: system-ui, sans-serif; background: #0b1120; color: #f8fafc; margin: 0; padding: 16px; display: flex; justify-content: center; }
-    .container { max-width: 620px; width: 100%; background: #1e293b; padding: 22px; border-radius: 16px; border: 1px solid #334155; }
-    h1 { font-size: 1.4rem; margin-top: 0; color: #fbbf24; }
-    label { display: block; margin-top: 12px; font-size: 0.9rem; color: #cbd5e1; }
-    select, input, button { width: 100%; padding: 12px; border-radius: 10px; border: none; font-size: 1rem; margin-top: 6px; box-sizing: border-box; }
-    select, input { background: #0f172a; color: #fff; border: 1px solid #475569; }
+    body { font-family: system-ui, sans-serif; background: #090d16; color: #f8fafc; margin: 0; padding: 16px; display: flex; justify-content: center; }
+    .container { max-width: 640px; width: 100%; background: #131c31; padding: 24px; border-radius: 18px; border: 1px solid #2a3958; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+    h1 { font-size: 1.45rem; margin-top: 0; color: #fbbf24; }
+    label { display: block; margin-top: 12px; font-size: 0.88rem; color: #cbd5e1; font-weight: 600; }
+    select, input, button { width: 100%; padding: 12px; border-radius: 10px; border: none; font-size: 0.98rem; margin-top: 6px; box-sizing: border-box; }
+    select, input { background: #0b1120; color: #fff; border: 1px solid #3b4d71; }
     .fila { display: flex; gap: 10px; }
     .fila > div { flex: 1; }
-    .btn-main { background: linear-gradient(90deg, #d97706, #f59e0b); color: #0f172a; font-weight: bold; margin-top: 18px; cursor: pointer; }
+    .btn-main { background: linear-gradient(90deg, #d97706, #f59e0b); color: #090d16; font-weight: 800; margin-top: 20px; cursor: pointer; font-size: 1.05rem; }
     .btn-main:disabled { opacity: 0.6; cursor: wait; }
-    .badge-ok { background: #065f46; color: #6ee7b7; padding: 8px 12px; border-radius: 8px; font-weight: bold; text-align: center; margin-top: 14px; }
-    .bloque { background: #0f172a; padding: 14px; border-radius: 10px; margin-top: 14px; border: 1px solid #334155; }
+    .badge-ok { background: #065f46; color: #6ee7b7; padding: 10px; border-radius: 8px; font-weight: bold; text-align: center; margin-top: 14px; }
+    .bloque { background: #0b1120; padding: 14px; border-radius: 12px; margin-top: 14px; border: 1px solid #2a3958; }
     .bloque-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
     .btn-copy { width: auto; padding: 6px 12px; font-size: 0.85rem; background: #2563eb; color: #fff; margin: 0; cursor: pointer; }
-    pre { white-space: pre-wrap; font-family: inherit; margin: 0; font-size: 0.95rem; color: #e2e8f0; }
+    pre { white-space: pre-wrap; font-family: inherit; margin: 0; font-size: 0.94rem; color: #e2e8f0; }
     video, audio { width: 100%; margin-top: 8px; border-radius: 10px; background: #000; }
     .btn-dl { display: block; text-align: center; background: #10b981; color: #fff; text-decoration: none; padding: 12px; border-radius: 8px; font-weight: bold; margin-top: 8px; }
     .btn-wa { display: block; text-align: center; background: #16a34a; color: #fff; text-decoration: none; padding: 12px; border-radius: 10px; font-weight: bold; margin-top: 14px; }
@@ -28,10 +28,10 @@
 </head>
 <body>
   <div class="container">
-    <h1>🕊️ Fábrica de Videos Animados 2D</h1>
-    <p style="font-size:0.9rem; color:#94a3b8;">Dibuja tu animación con personaje expresivo, voz humana suave, subtítulos y portada en 1 clic.</p>
+    <h1>🎬 Estudio Cine AI — Edición Exclusiva</h1>
+    <p style="font-size:0.9rem; color:#94a3b8;">Genera ilustraciones únicas con movimiento de cámara, voz humana, música armónica, subtítulos y tu marca.</p>
 
-    <label>Elige una situación de la vida:</label>
+    <label>Situación de la vida:</label>
     <select id="categoria">
       <option value="ansiedad">🌿 Ansiedad, sobrepensamiento o miedo</option>
       <option value="finanzas">💼 Deudas, trabajo y provisión financiera</option>
@@ -43,8 +43,24 @@
       <option value="duelo">🕊️ Consuelo tras una pérdida o duelo</option>
     </select>
 
-    <label>O escribe una situación específica (opcional):</label>
+    <label>Tema personalizado (opcional):</label>
     <input type="text" id="temaLibre" placeholder="Ej: Qué hacer cuando te sientes solo...">
+
+    <div class="fila">
+      <div>
+        <label>Estilo de Arte IA:</label>
+        <select id="estilo">
+          <option value="editorial">🎨 Ilustración Editorial Pro</option>
+          <option value="acuarela">🖌️ Acuarela Cálida</option>
+          <option value="cinematico">🌅 Cine Realista</option>
+          <option value="nocturno">✨ Nocturno Dorado</option>
+        </select>
+      </div>
+      <div>
+        <label>Marca de tu Canal:</label>
+        <input type="text" id="marcaCanal" value="@DailyFaithPeaceTV" placeholder="@TuCanal">
+      </div>
+    </div>
 
     <div class="fila">
       <div>
@@ -69,16 +85,16 @@
       <option value="en">🇺🇸 Inglés (USA)</option>
     </select>
 
-    <button id="btnCrear" class="btn-main" onclick="generarMensaje()">🎬 Fabricar Video Animado Ahora</button>
+    <button id="btnCrear" class="btn-main" onclick="generarMensaje()">🚀 Crear Video Cinematográfico Ahora</button>
     <p id="status" style="text-align:center; color:#fbbf24; margin-top:12px;"></p>
 
     <div id="resultados" style="display:none;">
       <div id="badgeDuracion" class="badge-ok"></div>
 
       <div class="bloque" id="bloqueVideo">
-        <div class="bloque-header"><strong>🎬 Tu Video Animado .MP4 Listo</strong></div>
+        <div class="bloque-header"><strong>🎬 Tu Video Exclusivo .MP4 Listo</strong></div>
         <video id="videoPlayer" controls></video>
-        <a id="btnVideo" class="btn-dl" style="background:#ef4444; font-size:1.05rem;" download="animacion_lista.mp4">⬇️ DESCARGAR VIDEO .MP4 TERMINADO</a>
+        <a id="btnVideo" class="btn-dl" style="background:#ef4444; font-size:1.05rem;" download="video_estudio_pro.mp4">⬇️ DESCARGAR VIDEO .MP4 TERMINADO</a>
       </div>
 
       <div class="bloque">
@@ -116,7 +132,7 @@
 
       btn.disabled = true;
       resDiv.style.display = "none";
-      status.innerText = "⏳ Dibujando animación 2D, grabando voz suave y poniendo subtítulos... (tarda ~25 seg)";
+      status.innerText = "⏳ Ilustrando 4 escenas con IA, grabando voz suave y aplicando movimiento de cámara... (~20 seg)";
 
       try {
         const resp = await fetch("/api/generar-mensaje", {
@@ -125,6 +141,8 @@
           body: JSON.stringify({
             categoria: document.getElementById("categoria").value,
             tema_libre: document.getElementById("temaLibre").value,
+            estilo: document.getElementById("estilo").value,
+            marca_canal: document.getElementById("marcaCanal").value,
             duracion: document.getElementById("duracion").value,
             genero: document.getElementById("genero").value,
             idioma: document.getElementById("idioma").value
@@ -133,7 +151,7 @@
         const data = await resp.json();
 
         if (data.ok) {
-          status.innerText = "✅ ¡Animación terminada! Descárgala y súbela directo a YouTube y TikTok.";
+          status.innerText = "✅ ¡Video exclusivo terminado! Descárgalo y publícalo directo.";
           document.getElementById("badgeDuracion").innerText =
             `⏱️ Duración: ${data.duracion_real} ${data.apto_monetizar ? '• ✅ Apto para monetizar (+1 min)' : ''}`;
 
