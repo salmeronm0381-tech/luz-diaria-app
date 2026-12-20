@@ -1,10 +1,10 @@
 import os
 import json
+import math
 import asyncio
 import random
 import textwrap
 import subprocess
-import requests
 import edge_tts
 import imageio_ffmpeg
 from mutagen.mp3 import MP3
@@ -15,7 +15,6 @@ from google import genai
 app = Flask(__name__)
 
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
-PIXABAY_API_KEY = os.environ.get("PIXABAY_API_KEY", "")
 ENLACE_MONETIZACION = os.environ.get("ENLACE_MONETIZACION", "https://tu-enlace-aqui.com")
 FFMPEG_EXE = imageio_ffmpeg.get_ffmpeg_exe()
 
@@ -54,71 +53,150 @@ async def generar_voz_y_srt(texto, ruta_mp3, ruta_srt, idioma="es", genero="homb
     with open(ruta_srt, "w", encoding="utf-8") as srt_file:
         srt_file.write(submaker.get_srt())
 
-def descargar_clips_pixabay(query, cantidad=4):
-    if not PIXABAY_API_KEY:
-        return []
-    try:
-        q = requests.utils.quote(query)
-        url = f"https://pixabay.com{PIXABAY_API_KEY}&q={q}&per_page=10&safesearch=true"
-        res = requests.get(url, timeout=15).json()
-        hits = res.get("hits", [])
-        if not hits:
-            url = f"https://pixabay.com{PIXABAY_API_KEY}&q=sunrise+nature&per_page=10&safesearch=true"
-            hits = requests.get(url, timeout=15).json().get("hits", [])
+def dibujar_escena_pro(frame_idx, fps, duracion_total, texto_actual, ancho_final, alto_final):
+    """Dibuja animación 2D en alta calidad con suavizado, fondos dinámicos y personaje expresivo."""
+    escala = 2  # Renderizado 2x para bordes súper lisos (anti-aliasing)
+    w, h = ancho_final * escala, alto_final * escala
+    t = frame_idx / fps
+    progreso = min(t / max(duracion_total, 1), 1.0)
 
-        random.shuffle(hits)
-        rutas_descargadas = []
-        for idx, item in enumerate(hits[:cantidad]):
-            videos = item.get("videos", {})
-            elegido = videos.get("medium") or videos.get("small") or videos.get("large")
-            if elegido and elegido.get("url"):
-                ruta_temp = f"static/videos/raw_{idx}_{random.randint(100,999)}.mp4"
-                with open(ruta_temp, "wb") as f:
-                    f.write(requests.get(elegido["url"], timeout=25).content)
-                rutas_descargadas.append(ruta_temp)
-        return rutas_descargadas
-    except Exception:
-        return []
+    # Color de fondo que evoluciona de azul noche (problema) a cielo cálido (esperanza)
+    r_bg = int(14 + 28 * progreso)
+    g_bg = int(22 + 24 * progreso)
+    b_bg = int(42 + 12 * progreso)
+    img = Image.new("RGB", (w, h), (r_bg, g_bg, b_bg))
+    draw = ImageDraw.Draw(img)
 
-def ensamblar_video_mp4(rutas_clips, ruta_audio, ruta_srt, ruta_salida, duracion_seg, horizontal=False):
-    if not rutas_clips:
-        return False
+    cx, cy = w // 2, int(h * 0.43)
 
+    # 1. Aura / Sol de esperanza detrás del personaje
+    radio_aura = int((260 + 180 * progreso + 20 * math.sin(t * 2.2)) * escala / 2)
+    color_aura = (36, 52, 84) if progreso < 0.4 else ((60, 68, 95) if progreso < 0.75 else (110, 82, 34))
+    draw.ellipse([cx - radio_aura, cy - radio_aura, cx + radio_aura, cy + radio_aura], fill=color_aura)
+
+    # 2. Elementos de escena según la etapa del mensaje
+    if progreso < 0.35:
+        # Etapa 1: Nubes suaves de preocupación que se mueven lento
+        for idx_n, offset_n in enumerate([-260, 240]):
+            nx = int(cx + offset_n + math.sin(t + idx_n) * 30)
+            ny = int(h * 0.22 + idx_n * 40)
+            draw.ellipse([nx - 90, ny - 45, nx + 90, ny + 45], fill=(51, 65, 85))
+            draw.ellipse([nx - 50, ny - 70, nx + 60, ny + 30], fill=(71, 85, 105))
+    elif progreso < 0.72:
+        # Etapa 2: Destellos dorados de sabiduría / Palabra
+        for i in range(10):
+            ang = (i * 36 + t * 18) * math.pi / 180
+            rx = int(cx + math.cos(ang) * (240 + 25 * math.sin(t * 2 + i)))
+            ry = int(cy + math.sin(ang) * (240 + 25 * math.cos(t * 2 + i)))
+            draw.ellipse([rx - 10, ry - 10, rx + 10, ry + 10], fill=(251, 191, 36))
+    else:
+        # Etapa 3: Montañas minimalistas y amanecer dorado en el horizonte
+        horizonte = int(h * 0.56)
+        draw.polygon([(0, horizonte + 180), (int(w * 0.28), horizonte - 40), (int(w * 0.58), horizonte + 180)], fill=(30, 41, 59))
+        draw.polygon([(int(w * 0.42), horizonte + 180), (int(w * 0.75), horizonte - 60), (w, horizonte + 180)], fill=(24, 34, 52))
+
+    # 3. Personaje estilo ilustración limpia (con respiración y movimiento de cabeza)
+    resp_y = int(math.sin(t * 2.8) * 10)
+    inclinacion_x = int(math.sin(t * 1.4) * 6)
+
+    # Cuerpo / Hombros con cuello
+    draw.rectangle([cx - 32 + inclinacion_x, cy + 110 + resp_y, cx + 32 + inclinacion_x, cy + 175 + resp_y], fill=(226, 232, 240))
+    draw.pieslice([cx - 210, cy + 150 + resp_y, cx + 210, cy + 480 + resp_y], 180, 360, fill=(248, 250, 252), outline=(30, 41, 59), width=10)
+
+    # Cabeza
+    r_cab = 132
+    hx, hy = cx + inclinacion_x, cy + resp_y
+    draw.ellipse([hx - r_cab, hy - r_cab, hx + r_cab, hy + r_cab], fill=(255, 255, 255), outline=(30, 41, 59), width=10)
+
+    # Ojos con parpadeo natural
+    parpadeo = (frame_idx % int(fps * 3.4)) < 3
+    ojo_y = hy - 22
+    if parpadeo:
+        draw.line([hx - 62, ojo_y, hx - 24, ojo_y], fill=(15, 23, 42), width=9)
+        draw.line([hx + 24, ojo_y, hx + 62, ojo_y], fill=(15, 23, 42), width=9)
+    else:
+        draw.ellipse([hx - 56, ojo_y - 14, hx - 28, ojo_y + 14], fill=(15, 23, 42))
+        draw.ellipse([hx + 28, ojo_y - 14, hx + 56, ojo_y + 14], fill=(15, 23, 42))
+        # Brillo en los ojos
+        draw.ellipse([hx - 48, ojo_y - 8, hx - 40, ojo_y], fill=(255, 255, 255))
+        draw.ellipse([hx + 36, ojo_y - 8, hx + 44, ojo_y], fill=(255, 255, 255))
+
+    # Cejas expresivas
+    if progreso < 0.35:
+        draw.line([hx - 66, ojo_y - 30, hx - 24, ojo_y - 42], fill=(15, 23, 42), width=8)
+        draw.line([hx + 24, ojo_y - 42, hx + 66, ojo_y - 30], fill=(15, 23, 42), width=8)
+    else:
+        draw.arc([hx - 66, ojo_y - 48, hx - 20, ojo_y - 18], 180, 360, fill=(15, 23, 42), width=8)
+        draw.arc([hx + 20, ojo_y - 48, hx + 66, ojo_y - 18], 180, 360, fill=(15, 23, 42), width=8)
+
+    # Boca sincronizada con ritmo natural del habla
+    boca_y = hy + 46
+    apertura = abs(math.sin(t * 13.5)) * 24
+    if apertura > 6:
+        draw.ellipse([hx - 26, boca_y - apertura / 2, hx + 26, boca_y + apertura / 2], fill=(15, 23, 42))
+    else:
+        draw.arc([hx - 34, boca_y - 10, hx + 34, boca_y + 16], 10, 170, fill=(15, 23, 42), width=8)
+
+    # 4. Barra de progreso superior dorada
+    draw.rectangle([0, 0, int(w * progreso), 22], fill=(245, 158, 11))
+
+    # 5. Subtítulos modernos en tarjeta limpia
+    if texto_actual:
+        try:
+            font_sub = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 84 if w < h else 76)
+        except Exception:
+            font_sub = ImageFont.load_default()
+
+        lineas = textwrap.wrap(texto_actual.upper(), width=19 if w < h else 34)
+        bloque = "\n".join(lineas[:3])
+        sub_y = int(h * 0.77)
+
+        bbox = draw.multiline_textbbox((w // 2, sub_y), bloque, font=font_sub, align="center", anchor="mm")
+        pad = 34
+        draw.rounded_rectangle(
+            [bbox[0] - pad, bbox[1] - pad, bbox[2] + pad, bbox[3] + pad],
+            radius=28,
+            fill=(11, 17, 32),
+            outline=(245, 158, 11),
+            width=5
+        )
+        draw.multiline_text((w // 2, sub_y), bloque, font=font_sub, fill=(255, 255, 255), align="center", anchor="mm")
+
+    # Reducir a tamaño final con suavizado LANCZOS para líneas ultra limpias
+    return img.resize((ancho_final, alto_final), Image.Resampling.LANCZOS)
+
+def generar_video_animado_mp4(guion, ruta_audio, ruta_salida, duracion_seg, horizontal=False):
     ancho, alto = (1280, 720) if horizontal else (720, 1280)
-    lista_txt = f"static/videos/lista_{random.randint(100,999)}.txt"
+    fps = 12
+    total_frames = int((duracion_seg + 0.5) * fps)
 
-    with open(lista_txt, "w", encoding="utf-8") as f:
-        for _ in range(12):
-            for clip in rutas_clips:
-                f.write(f"file '{os.path.abspath(clip)}'\n")
-
-    srt_escapado = os.path.abspath(ruta_srt).replace("\\", "/").replace(":", "\\:")
-    filtro_video = (
-        f"scale={ancho}:{alto}:force_original_aspect_ratio=increase,"
-        f"crop={ancho}:{alto},"
-        f"eq=brightness=-0.12,"
-        f"subtitles='{srt_escapado}':force_style='FontName=DejaVu Sans,FontSize=18,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=2,Alignment=2,MarginV=75'"
-    )
+    palabras = guion.split()
+    bloques = [" ".join(palabras[i:i + 4]) for i in range(0, len(palabras), 4)]
+    frames_por_bloque = max(total_frames // max(len(bloques), 1), 1)
 
     comando = [
         FFMPEG_EXE, "-y",
-        "-f", "concat", "-safe", "0", "-i", lista_txt,
+        "-f", "rawvideo", "-vcodec", "rawvideo",
+        "-s", f"{ancho}x{alto}", "-pix_fmt", "rgb24", "-r", str(fps),
+        "-i", "-",
         "-i", ruta_audio,
-        "-t", str(duracion_seg + 0.5),
-        "-vf", filtro_video,
-        "-c:v", "libx264", "-preset", "ultrafast", "-crf", "26",
+        "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23", "-pix_fmt", "yuv420p",
         "-c:a", "aac", "-b:a", "128k",
         "-shortest",
         ruta_salida
     ]
 
-    subprocess.run(comando, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    proceso = subprocess.Popen(comando, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-    os.remove(lista_txt)
-    for clip in rutas_clips:
-        if os.path.exists(clip):
-            os.remove(clip)
-    return True
+    for f_idx in range(total_frames):
+        idx_bloque = min(f_idx // frames_por_bloque, len(bloques) - 1) if bloques else 0
+        texto_frase = bloques[idx_bloque] if bloques else ""
+        frame_img = dibujar_escena_pro(f_idx, fps, duracion_seg, texto_frase, ancho, alto)
+        proceso.stdin.write(frame_img.tobytes())
+
+    proceso.stdin.close()
+    proceso.wait()
+    return os.path.exists(ruta_salida)
 
 def crear_portada_imagen(texto_portada, ruta_salida, horizontal=False):
     ancho, alto = (1280, 720) if horizontal else (1080, 1920)
@@ -127,7 +205,6 @@ def crear_portada_imagen(texto_portada, ruta_salida, horizontal=False):
 
     margen = 35 if horizontal else 45
     draw.rectangle([(margen, margen), (ancho - margen, alto - margen)], outline=(245, 158, 11), width=8)
-    draw.rectangle([(margen + 22, margen + 22), (ancho - margen - 22, alto - margen - 22)], outline=(51, 65, 85), width=2)
 
     try:
         font_grande = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 78 if horizontal else 95)
@@ -137,11 +214,8 @@ def crear_portada_imagen(texto_portada, ruta_salida, horizontal=False):
         font_chica = ImageFont.load_default()
 
     draw.text((ancho // 2, 110 if horizontal else 220), "GUÍA BÍBLICA Y EMOCIONAL", font=font_chica, fill=(251, 191, 36), anchor="mm")
-
     lineas = textwrap.wrap(texto_portada.upper(), width=22 if horizontal else 14)
-    bloque = "\n".join(lineas)
-    draw.multiline_text((ancho // 2, alto // 2), bloque, font=font_grande, fill=(255, 255, 255), align="center", anchor="mm")
-
+    draw.multiline_text((ancho // 2, alto // 2), "\n".join(lineas), font=font_grande, fill=(255, 255, 255), align="center", anchor="mm")
     draw.text((ancho // 2, alto - (110 if horizontal else 220)), "PAZ • FE • PROPÓSITO", font=font_chica, fill=(148, 163, 184), anchor="mm")
     img.save(ruta_salida, "JPEG", quality=92)
 
@@ -163,7 +237,7 @@ def generar_mensaje():
         situacion = tema_libre if tema_libre else SITUACIONES_CRISTIANAS.get(categoria, SITUACIONES_CRISTIANAS["ansiedad"])
 
         ext = (
-            "1,100 a 1,300 palabras dividido en charla cercana, fundamento bíblico y pasos sencillos (para video largo)."
+            "1,000 a 1,200 palabras dividido en charla cercana, fundamento bíblico y pasos sencillos (para video largo)."
             if es_largo
             else "ESTRICTO: Entre 195 y 215 palabras exactas, para que dure entre 65 y 78 segundos (más de 1 minuto)."
         )
@@ -178,7 +252,6 @@ def generar_mensaje():
         REGLAS DE ESTILO PARA QUE SUENE 100% HUMANO Y SUAVE AL ESCUCHAR:
         - Usa palabras sencillas y cotidianas, como si estuvieras platicando tomando un café con alguien que necesita ánimo.
         - Evita palabras rebuscadas o sermones regañones. Habla con empatía y paz.
-        - Usa frases cortas con comas y puntos naturales.
         - Estructura:
           1. Empieza validando lo que siente la persona hoy (primeros 4 segundos).
           2. Comparte 1 o 2 versículos bíblicos (Reina-Valera 1960 en español / ESV en inglés) explicados en palabras súper simples.
@@ -186,12 +259,11 @@ def generar_mensaje():
           4. Cierra con una oración corta y suave, invitando a guardar el video o enviárselo a alguien que lo necesite.
         - Escribe ÚNICAMENTE el texto que se leerá en voz alta (sin emojis, sin títulos ni corchetes).
 
-        Devuelve un JSON estricto con estas 5 claves:
+        Devuelve un JSON estricto con estas 4 claves:
         1. "titulo": Título sencillo, cálido y llamativo para YouTube (máximo 60 caracteres).
         2. "guion": El texto completo listo para narrar.
-        3. "busqueda_video": 2 palabras en inglés para buscar videos tranquilos en Pixabay (ej: "sunrise mountains", "calm ocean", "forest light", "clouds sky").
-        4. "descripcion": Descripción cálida con el versículo clave, resumen, este enlace: {ENLACE_MONETIZACION} y 6 hashtags (#PazMental #Fe #ConsejosBiblicos #SaludEmocional #Dios #Shorts).
-        5. "texto_portada": Frase corta de máximo 4 palabras para la portada.
+        3. "descripcion": Descripción cálida con el versículo clave, resumen, este enlace: {ENLACE_MONETIZACION} y 6 hashtags (#PazMental #Fe #ConsejosBiblicos #SaludEmocional #Dios #Shorts).
+        4. "texto_portada": Frase corta de máximo 4 palabras para la portada.
         Responde SOLO con el JSON válido.
         """
 
@@ -216,16 +288,10 @@ def generar_mensaje():
         ruta_portada = f"static/portadas/portada_{uid}.jpg"
         crear_portada_imagen(resultado.get("texto_portada", "PAZ EN LA TORMENTA"), ruta_portada, horizontal=es_largo)
 
-        video_url = ""
-        if PIXABAY_API_KEY:
-            clips = descargar_clips_pixabay(resultado.get("busqueda_video", "sunrise nature"), cantidad=4)
-            if clips:
-                ruta_video = f"static/videos/video_listo_{uid}.mp4"
-                exito = ensamblar_video_mp4(clips, ruta_audio, ruta_srt, ruta_video, segundos_totales, horizontal=es_largo)
-                if exito:
-                    video_url = f"/{ruta_video}"
+        ruta_video = f"static/videos/animacion_{uid}.mp4"
+        exito = generar_video_animado_mp4(resultado["guion"], ruta_audio, ruta_video, segundos_totales, horizontal=es_largo)
 
-        resultado["video_url"] = video_url
+        resultado["video_url"] = f"/{ruta_video}" if exito else ""
         resultado["audio_url"] = f"/{ruta_audio}"
         resultado["srt_url"] = f"/{ruta_srt}"
         resultado["portada_url"] = f"/{ruta_portada}"
