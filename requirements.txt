@@ -2,10 +2,7 @@ flask
 gunicorn
 google-genai
 edge-tts
-moviepy==1.0.3
-imageio-ffmpeg
-Pillow
-numpy
 requests
+Pillow
+mutagen
 google-api-python-client
-google-auth-oauthlib
